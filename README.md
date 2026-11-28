@@ -20,10 +20,10 @@ Documentar el código y los pasos de cada análisis para facilitar la revisión 
 
 | N.º | Sección | Contenido previsto |
 | --- | --- | --- |
-| 1 | Estadística médica | Documentos Quarto, tablas y gráficos de los análisis grupales sobre COVID y diabetes. |
-| 2 | Portafolio académico | Índice de las 15 semanas con enlaces a las prácticas de clase y los trabajos grupales disponibles. |
-| 3 | Investigaciones científicas | Protocolo breve con la pregunta de investigación, los objetivos, las variables y el plan de análisis. |
-| 4 | Revisiones bibliográficas | Tabla de artículos sobre COVID y diabetes con sus referencias y hallazgos principales. |
-| 5 | Epidemiología | Descripción de la población representada en el conjunto de datos y distribución de los casos según las variables disponibles. |
-| 6 | Medicina basada en evidencias | Ficha de lectura crítica de un artículo, con su diseño, resultados y limitaciones. |
-| 7 | Bioética médica | Reflexión sobre la privacidad y el uso responsable de los datos de salud. |
+| 1 | [Estadística médica](./01-estadistica-medica/) | Documentos Quarto, tablas y gráficos de los análisis grupales sobre COVID y diabetes. |
+| 2 | [Portafolio académico](./02-portafolio-academico/) | Índice de las 15 semanas con enlaces a las prácticas de clase y los trabajos grupales disponibles. |
+| 3 | [Investigaciones científicas](./03-investigaciones-cientificas/) | Protocolo breve con la pregunta de investigación, los objetivos, las variables y el plan de análisis. |
+| 4 | [Revisiones bibliográficas](./04-revisiones-bibliograficas/) | Tabla de artículos sobre COVID y diabetes con sus referencias y hallazgos principales. |
+| 5 | [Epidemiología](./05-epidemiologia/) | Descripción de la población representada en el conjunto de datos y distribución de los casos según las variables disponibles. |
+| 6 | [Medicina basada en evidencias](./06-medicina-basada-en-evidencias/) | Ficha de lectura crítica de un artículo, con su diseño, resultados y limitaciones. |
+| 7 | [Bioética médica](./07-bioetica-medica/) | Reflexión sobre la privacidad y el uso responsable de los datos de salud. |
