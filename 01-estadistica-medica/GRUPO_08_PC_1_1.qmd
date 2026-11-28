@@ -1,0 +1,400 @@
+---
+title: "GRUPO_08_PC1_1"
+author:
+  1) ASTRID SHANTALLE CAMACHO ALARCON
+  2) ANA DEL ROSARIO ORMEÑO ANTON
+  3) ALEXIA ESTEFANY GOMEZ MARTEL
+  4) MARIA DEL ROSARIO PEREZ QUISPE
+  5) THIAGO ANDRE VILLANUEVA BALVIN
+format: html
+editor: visual
+---
+
+# **PRÁCTICA CALIFICADA 1 (PC1-1)**
+
+## **1. INTRODUCCIÓN**
+
+La presente práctica calificada tiene como finalidad aplicar herramientas de sistematización y análisis estadístico utilizando el conjunto de datos `covid_19_diabetes`. Mediante el uso del programa RStudio y el formato Quarto, se realizará la importación, exploración, limpieza y análisis descriptivo de los datos.
+
+Asimismo, se aplicarán diferentes funciones estadísticas para obtener medidas de tendencia central y dispersión, realizar filtros, generar números aleatorios, elaborar representaciones gráficas y calcular estadísticas descriptivas. Finalmente, se interpretarán los resultados obtenidos considerando las características de las variables analizadas.
+
+## **2. IMPORTACIÓN Y EXPLORACIÓN DE DATOS**
+
+Para iniciar el análisis estadístico se realizó la importación del conjunto de datos `covid_19_diabetes`. Posteriormente, se efectuó una exploración inicial de la base de datos con el propósito de identificar el número de observaciones, las variables disponibles y la estructura de los datos.
+
+```{r}
+# Importación de la base de datos
+library(readr)
+
+datos <- read_csv("../data/covid_19_diabetes.csv")
+```
+
+```{r}
+# Visualización de las primeras observaciones
+head(datos)
+```
+
+```{r}
+# Estructura de la base de datos
+str(datos)
+```
+
+```{r}
+# Dimensiones de la base de datos
+dim(datos)
+```
+
+```{r}
+summary(datos)
+```
+
+## **3. LIMPIEZA Y RECODIFICACIÓN DE VARIABLES**
+
+En esta sección se realizará un ejemplo de limpieza y recodificación de variables utilizando el conjunto de datos `covid_19_diabetes`. Primero se verificará la presencia de datos faltantes y posteriormente se recodificará una variable para facilitar su interpretación durante el análisis.
+
+### 3.1. REVISIÓN DE DATOS FALTANTES
+
+Se realizó una revisión de los datos faltantes en las variables del conjunto de datos mediante la función `is.na()`.
+
+```{r}
+colSums(is.na(datos))
+```
+
+```{r}
+colSums(is.na(datos))[colSums(is.na(datos)) > 0]
+```
+
+La revisión de los datos faltantes mostró que las 85 variables del conjunto de datos no presentan valores `NA`. Por lo tanto, no fue necesario eliminar observaciones ni realizar imputación de datos faltantes. Esto permite continuar con el análisis utilizando el conjunto de datos completo.
+
+### 3.2. RECODIFICACIÓN DE VARIABLES
+
+Para ejemplificar la recodificación de una variable, se utilizará la variable `severidad`. Primero se revisará la frecuencia de sus valores originales mediante una tabla de frecuencias. Esto permitirá conocer las categorías presentes en la variable antes de realizar la recodificación.
+
+```{r}
+table(datos$severidad)
+```
+
+```{r}
+datos$severidad_rec <- cut(
+  datos$severidad,
+  breaks = c(-1, 3, 7, 11),
+  labels = c("Baja", "Moderada", "Alta")
+)
+```
+
+```{r}
+table(datos$severidad_rec)
+```
+
+La recodificación de la variable `severidad` permitió agrupar los valores originales en tres categorías: baja (0–3), moderada (4–7) y alta (8–11). Como resultado, se obtuvieron 358 observaciones con severidad baja, 290 con severidad moderada y 38 con severidad alta. Esta recodificación facilita la organización y posterior interpretación descriptiva de la variable.
+
+### 3.3 REVISIÓN DE VALORES ATÍPICOS
+
+Se realizó una revisión de posibles valores atípicos en una variable numérica mediante un diagrama de caja. Este procedimiento permite identificar observaciones que se encuentran alejadas del comportamiento general de los datos.
+
+```{r}
+boxplot(datos$Edad,
+        main = "Diagrama de caja de la edad",
+        ylab = "Edad")
+```
+
+El diagrama de caja permitió identificar algunos posibles valores atípicos en la variable `Edad`, principalmente en las edades más bajas. Estos valores se encuentran alejados de la distribución central de los datos; sin embargo, no se consideran errores automáticamente, por lo que se mantienen en el conjunto de datos para el análisis. La mayor parte de las edades se concentra aproximadamente entre los 50 y 80 años.
+
+## **4. PAQUETES Y FUNCIONES ADICIONALES**
+
+En esta sección se presentan tres paquetes adicionales de R y tres funciones adicionales utilizadas para complementar el análisis del conjunto de datos asignado. Se describe brevemente la utilidad de cada herramienta y se muestran ejemplos de su aplicación en RStudio.
+
+Los paquetes de R son conjuntos de funciones que permiten ampliar las capacidades del programa y facilitar diferentes tipos de análisis. Para utilizar un paquete que no se encuentra instalado en el equipo, primero se debe realizar su instalación mediante la función `install.packages()`. Esta acción generalmente se realiza una sola vez. Posteriormente, el paquete debe cargarse en la sesión de trabajo mediante la función `library().`
+
+a instalación de un paquete se realiza mediante la siguiente estructura:
+
+```         
+install.packages("nombre_del_paquete")
+```
+
+Una vez instalado, se carga mediante:
+
+```{r}
+library(rmarkdown)
+```
+
+En esta práctica se utilizarán los paquetes `dplyr`, `ggplot2` y `skimr`, los cuales permitirán complementar la manipulación, visualización y exploración descriptiva de los datos.
+
+### 4.1. PAQUETE `dplyr`
+
+El paquete `dplyr` permite realizar operaciones de manipulación y transformación de datos en R, como seleccionar, filtrar y modificar variables. En este trabajo se utilizará para facilitar el manejo del conjunto de datos asignado.
+
+```{r}
+library(dplyr)
+```
+
+Una de las funciones adicionales del paquete `dplyr` es `filter()`, que permite seleccionar las filas de un conjunto de datos que cumplen una determinada condición. Esta función facilita el análisis de subconjuntos específicos de los datos.
+
+```{r}
+datos_alta <- datos %>%
+  filter(severidad_rec == "Alta")
+
+head(datos_alta)
+```
+
+En este ejemplo, se utilizó la función `filter()` para seleccionar únicamente las observaciones clasificadas con una severidad alta. El resultado permite trabajar de manera específica con este grupo de observaciones del conjunto de datos.
+
+### 4.2. PAQUETE `ggplot2`
+
+El paquete `ggplot2` permite elaborar gráficos estadísticos en R para representar visualmente los datos y facilitar la interpretación de los resultados. Su uso permite presentar la información de manera clara mediante diferentes tipos de gráficos.
+
+```{r}
+library(ggplot2)
+```
+
+Una de las funciones principales de `ggplot2` es `ggplot()`, que permite construir gráficos a partir de un conjunto de datos. Esta función sirve como base para agregar elementos gráficos y representar visualmente las variables de interés.
+
+```{r}
+ggplot(datos, aes(x = severidad_rec)) +
+  geom_bar()
+```
+
+El gráfico de barras permite visualizar la distribución de las observaciones según el nivel de severidad. Se observan tres categorías: Baja, Moderada y Alta, lo que facilita la comparación de la frecuencia de cada nivel en el conjunto de datos.
+
+### 4.3. PAQUETE `skimr`
+
+El paquete `skimr` permite obtener un resumen descriptivo y organizado de las variables de un conjunto de datos. Proporciona información general sobre los datos y facilita una revisión rápida de sus principales características.
+
+```{r}
+library(skimr)
+```
+
+Una de las funciones principales del paquete `skimr` es `skim()`, que permite obtener un resumen general y organizado de las variables de un conjunto de datos. Esta función facilita la revisión de la estructura y las características principales de los datos.
+
+```{r}
+skim(datos)
+```
+
+El uso de la función `skim()` permitió obtener un resumen organizado del conjunto de datos, facilitando la revisión de sus variables y de sus principales características. Esta información permite realizar una exploración inicial de los datos antes de aplicar otros procedimientos estadísticos.
+
+## **5. ANÁLISIS DESCRIPTIVO**
+
+En esta sección se realiza un análisis descriptivo del conjunto de datos asignado, utilizando medidas estadísticas de resumen para describir y comprender el comportamiento de las variables. Se calcularán e interpretarán medidas como la media, mediana y desviación estándar, de acuerdo con las características de las variables seleccionadas.
+
+### 5.1. ANÁLISIS DESCRIPTIVO DE LA DURACIÓN DE HOSPITALIZACIÓN
+
+La duración de la hospitalización es una variable cuantitativa que permite describir el tiempo de permanencia de los pacientes en el hospital. Para resumir esta variable se calcularán la media, la mediana y la desviación estándar.
+
+#### 5.1.1. MEDIA ARITMÉTICA
+
+La media aritmética es una medida de tendencia central que se obtiene sumando todos los valores de una variable y dividiendo el resultado entre el número de observaciones. Permite conocer el valor promedio de la duración de hospitalización de los pacientes.
+
+```{r}
+mean(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La media de la duración de hospitalización fue de aproximadamente **7.28 días**. Esto indica que, en promedio, los pacientes del conjunto de datos permanecieron hospitalizados alrededor de siete días.
+
+#### 5.1.2. MEDIANA
+
+La mediana es una medida de tendencia central que representa el valor central de un conjunto de datos ordenados. Permite identificar el punto que divide las observaciones en dos grupos con igual cantidad de datos.
+
+```{r}
+median(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La mediana de la duración de hospitalización fue de **5 días**. Esto indica que la mitad de los pacientes presentó una duración de hospitalización igual o menor a 5 días, mientras que la otra mitad presentó una duración igual o mayor a 5 días.
+
+#### 5.1.3. DESVIACIÓN ESTÁNDAR
+
+La desviación estándar es una medida de dispersión que permite conocer cuánto se alejan, en promedio, los valores de una variable respecto a su media. Una desviación estándar mayor indica una mayor variabilidad en los datos.
+
+```{r}
+sd(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La desviación estándar de la duración de hospitalización fue de **6.82 días**, lo que significa que los días de hospitalización de los pacientes se encuentran, en promedio, aproximadamente 6.82 días por encima o por debajo de la media de 7.28 días. Esto indica que existe una **variabilidad considerable** en la duración de la hospitalización entre los pacientes.
+
+## **6. DESARROLLO DE LA PRÁCTICA**
+
+### 6.1. CALCULAR MEDIA, MEDIANA Y DESVIACIÓN ESTÁNDAR
+
+Para calcular las principales medidas estadísticas de la variable duración de hospitalización se utilizarán las funciones `mean()`, `median()` y `sd()` de R. Estas funciones permiten obtener la media, la mediana y la desviación estándar de los datos.
+
+```{r}
+mean(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+```{r}
+median(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+```{r}
+sd(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+### 6.2. CREAR UN DATA FRAME Y SELECCIONAR UNA COLUMNA
+
+Un data frame es una estructura de datos que permite organizar información en filas y columnas. En este ejercicio se creará un nuevo data frame a partir del conjunto de datos `datos` y se seleccionará una de sus columnas para observar sus valores.
+
+La creación del nuevo data frame se realizó mediante el siguiente código:
+
+```{r}
+datos_nuevo <- data.frame(
+  edad = datos$Edad
+)
+
+datos_nuevo
+```
+
+Posteriormente, se seleccionó la columna `edad` del nuevo data frame mediante el siguiente código:
+
+```{r}
+datos_nuevo$edad
+```
+
+El resultado muestra los valores correspondientes a la edad de los pacientes, organizados en una sola columna. Esto permite seleccionar y trabajar de manera independiente con una variable específica del conjunto de datos.
+
+### 6.3. FILTRAR VALORES MAYORES A UN NÚMERO
+
+Filtrar valores permite seleccionar únicamente las observaciones que cumplen una condición determinada. En este ejercicio se seleccionarán los pacientes cuya edad sea mayor a **60 años**, utilizando la columna `edad` del data frame creado anteriormente.
+
+```{r}
+datos_mayores_60 <- datos_nuevo[datos_nuevo$edad > 60, ]
+
+datos_mayores_60
+```
+
+El resultado muestra únicamente las edades mayores de 60 años, debido a que se aplicó la condición `edad > 60`. Este procedimiento permite identificar y analizar de manera específica a los pacientes que pertenecen a este grupo de edad.
+
+### 6.4. GENERAR NÚMEROS ALEATORIOS Y CALCULAR SU VARIANZA
+
+Los números aleatorios permiten generar valores de manera automática para realizar ejercicios estadísticos. En este caso, se generará un conjunto de números aleatorios y posteriormente se calculará su varianza para conocer qué tan dispersos se encuentran los valores respecto a su media.
+
+```{r}
+set.seed(123)
+
+numeros_aleatorios <- runif(10, min = 1, max = 100)
+
+numeros_aleatorios
+```
+
+```{r}
+var(numeros_aleatorios)
+```
+
+La varianza obtenida fue de **851.43**. Este resultado indica que los números aleatorios presentan una dispersión considerable respecto a su media, ya que la varianza mide qué tan alejados se encuentran los valores del promedio.
+
+### 6.5. GRÁFICOS SIMPLES
+
+Los gráficos permiten representar los datos de manera visual y facilitan la comparación e interpretación de la información. En este ejercicio se elaborará un gráfico de barras utilizando los niveles de severidad de los pacientes.
+
+```{r}
+barplot(
+  table(datos$severidad_rec),
+  main = "Distribución de la severidad",
+  xlab = "Nivel de severidad",
+  ylab = "Frecuencia"
+)
+```
+
+El gráfico de barras permite visualizar la distribución de los pacientes según su nivel de severidad. Se pueden comparar las frecuencias correspondientes a las categorías Baja, Moderada y Alta, facilitando la identificación del nivel de severidad con mayor cantidad de observaciones.
+
+### 6.6. FÓRMULAS ESTADÍSTICAS
+
+Las fórmulas estadísticas permiten calcular diferentes medidas utilizadas para describir y analizar un conjunto de datos. En esta sección se desarrollarán cinco fórmulas estadísticas y se mostrará su aplicación mediante funciones de RStudio.
+
+#### 6.6.1. MEDIA ARITMÉTICA
+
+La media aritmética es una medida de tendencia central que se obtiene sumando todos los valores de una variable y dividiendo el resultado entre el número de observaciones. Permite conocer el valor promedio de los datos analizados.
+
+**Fórmula:**
+
+![](images/media-aritmetica-formula-para-calculo-en-datos-agrupados-1536x1066-01.gif){fig-align="center" width="76"}
+
+```{r}
+mean(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La media de la duración de hospitalización fue de aproximadamente **7.28 días**. Esto indica que, en promedio, los pacientes del conjunto de datos permanecieron hospitalizados alrededor de siete días.
+
+#### 6.6.2. MEDIANA
+
+La mediana es una medida de tendencia central que representa el valor central de un conjunto de datos ordenados. Permite dividir las observaciones en dos partes iguales, de manera que el 50 % de los datos se encuentra por debajo de la mediana y el otro 50 % por encima.
+
+**Fórmula:**
+
+![](images/OIP.webp){fig-align="center" width="176"}
+
+```{r}
+median(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La mediana de la duración de hospitalización fue de **5 días**. Esto indica que la mitad de los pacientes presentó una duración de hospitalización igual o menor a 5 días, mientras que la otra mitad presentó una duración igual o mayor a 5 días.
+
+#### 6.6.3. VARIANZA
+
+La varianza es una medida de dispersión que permite conocer qué tan alejados se encuentran los valores de una variable respecto a su media. Una varianza mayor indica una mayor dispersión de los datos.
+
+**Fórmula:**
+
+![](images/Captura%20de%20pantalla_4-9-2026_01437_.jpeg){fig-align="center" width="116"}
+
+```{r}
+var(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La varianza de la duración de hospitalización fue de aproximadamente **46.45 días²**. Este resultado indica que existe una dispersión considerable de los días de hospitalización respecto a su media.
+
+#### 6.6.4. DESVIACIÓN ESTÁNDAR
+
+La desviación estándar es una medida de dispersión que permite conocer cuánto se alejan, en promedio, los valores de una variable respecto a su media. Una desviación estándar mayor indica una mayor variabilidad en los datos.
+
+**Fórmula:**
+
+![](images/Captura%20de%20pantalla_4-9-2026_01419_.jpeg){fig-align="center" width="97"}
+
+```{r}
+sd(datos$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La desviación estándar de la duración de hospitalización fue de **6.82 días**. Esto indica que los días de hospitalización presentan una variabilidad aproximada de 6.82 días respecto a la media.
+
+#### 6.6.5. COEFICIENTE DE VARIACIÓN
+
+El coeficiente de variación es una medida de dispersión relativa que permite evaluar la variabilidad de los datos en relación con su media. Se expresa generalmente como porcentaje y facilita la comparación de la variabilidad entre diferentes conjuntos de datos.
+
+**Fórmula:**
+
+![](images/Captura%20de%20pantalla_4-9-2026_01654_.jpeg){fig-align="center" width="74"}
+
+```{r}
+(sd(datos$duraci_hospita_diaz, na.rm = TRUE) / mean(datos$duraci_hospita_diaz, na.rm = TRUE)) * 100
+```
+
+El coeficiente de variación de la duración de hospitalización fue de aproximadamente **93.68 %**. Este resultado indica que existe una alta variabilidad relativa en la duración de hospitalización respecto a su media.
+
+## **7. INTERPRETACIÓN DE RESULTADOS**
+
+Los resultados obtenidos mediante el análisis estadístico permitieron describir las principales características del conjunto de datos `covid_19_diabetes`. A partir de las medidas estadísticas calculadas y de los procedimientos realizados en RStudio, se pudo identificar el comportamiento de las variables analizadas y comprender mejor la información contenida en el conjunto de datos.
+
+### 7.1. INTERPRETACIÓN DE LA DURACIÓN DE HOSPITALIZACIÓN
+
+La duración de hospitalización presentó una **media de 7.28 días**, mientras que la **mediana fue de 5 días**. La diferencia entre ambas medidas indica que algunos pacientes presentaron períodos de hospitalización más prolongados, lo que incrementa el valor de la media. Asimismo, la **desviación estándar fue de 6.82 días**, evidenciando una variabilidad considerable en la duración de hospitalización entre los pacientes.
+
+### 7.2. INTERPRETACIÓN DE LA SEVERIDAD
+
+La distribución de los pacientes según el nivel de severidad mostró **358 casos con severidad baja, 290 con severidad moderada y 38 con severidad alta**. Se observa que la categoría **Baja** presenta la mayor cantidad de casos, seguida de la categoría **Moderada**, mientras que la categoría **Alta** presenta la menor frecuencia.
+
+### 7.3. INTERPRETACIÓN DEL COEFICIENTE DE VARIACIÓN
+
+El coeficiente de variación obtenido para la duración de hospitalización fue de aproximadamente **93.68 %**. Este valor indica que existe una **alta variabilidad relativa** en los días de hospitalización de los pacientes en comparación con su media, lo que refleja diferencias importantes en el tiempo de permanencia hospitalaria.
+
+### 7.4. INTERPRETACIÓN GENERAL
+
+En general, el análisis estadístico permitió identificar las principales características del conjunto de datos. La duración de hospitalización presentó una media de **7.28 días** y una mediana de **5 días**, con una variabilidad considerable. Asimismo, la mayor cantidad de pacientes correspondió al nivel de severidad **Baja**, seguido de **Moderada**, mientras que la severidad **Alta** presentó la menor cantidad de casos. Estos resultados permiten obtener una visión general del comportamiento de las variables analizadas mediante RStudio.
+
+## **8. CONCLUSIONES**
+
+- El uso de RStudio permitió organizar, analizar y representar de manera práctica la información contenida en el conjunto de datos `covid_19_diabetes`, facilitando la aplicación de diferentes procedimientos estadísticos.
+
+- Las medidas estadísticas calculadas permitieron describir la duración de hospitalización de los pacientes. Se obtuvo una media de **7.28 días**, una mediana de **5 días** y una desviación estándar de **6.82 días**, evidenciando variabilidad en el tiempo de hospitalización.
+
+- El análisis de la severidad permitió identificar que la categoría **Baja** presentó la mayor frecuencia, con **358 casos**, seguida de la categoría **Moderada**, con **290 casos**, mientras que la categoría **Alta** presentó **38 casos**.
+
+- La aplicación de fórmulas y funciones estadísticas en RStudio permitió comprender la utilidad de medidas como la media, mediana, varianza, desviación estándar y coeficiente de variación para el análisis e interpretación de datos.
