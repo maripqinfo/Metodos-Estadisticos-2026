@@ -21,7 +21,7 @@ Documentar el código y los pasos de cada análisis para facilitar la revisión 
 | N.º | Sección | Contenido previsto |
 | --- | --- | --- |
 | 1 | [Estadística médica](./01-estadistica-medica/) | Documentos Quarto, tablas y gráficos de los análisis grupales sobre COVID y diabetes. |
-| 2 | [Portafolio académico](./02-portafolio-academico/) | Índice de las 15 semanas con enlaces a las prácticas de clase |
+| 2 | [Portafolio académico](./02-portafolio-academico/) | Índice de prácticas de clase organizadas por semana, con sus documentos de Quarto. |
 | 3 | [Investigaciones científicas](./03-investigaciones-cientificas/) | Protocolo breve con la pregunta de investigación, los objetivos, las variables y el plan de análisis. |
 | 4 | [Revisiones bibliográficas](./04-revisiones-bibliograficas/) | Tabla de artículos sobre COVID y diabetes con sus referencias y hallazgos principales. |
 | 5 | [Epidemiología](./05-epidemiologia/) | Descripción de la población representada en el conjunto de datos y distribución de los casos según las variables disponibles. |
