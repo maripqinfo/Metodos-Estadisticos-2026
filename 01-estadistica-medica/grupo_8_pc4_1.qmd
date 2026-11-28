@@ -1,0 +1,195 @@
+---
+title: "Mini manual: métodos de agrupamiento usando Machine Learning"
+format: html
+author:
+  - "1. ASTRID SHANTALLE CAMACHO ALARCON"
+  - "2. ANA DEL ROSARIO ORMEÑO ANTON"
+  - "3. ALEXIA ESTEFANY GOMEZ MARTEL"
+  - "4. MARIA DEL ROSARIO PEREZ QUISPE"
+  - "5. THIAGO ANDRE VILLANUEVA BALVIN" 
+---
+
+# Mini manual práctico para RStudio
+
+**Objetivo:** Aprender a ejecutar paso a paso un análisis de agrupamiento jerárquico y K-means.
+
+**Antes de comenzar:** Abre el proyecto de RStudio y verifica que el archivo `s13_hemodialisis.csv` esté dentro de la carpeta `data`. Ejecuta los bloques en orden.
+
+**Idea básica:** el *clustering* organiza pacientes con características similares. En este ejercicio trabajamos con una base **simulada** de 160 pacientes en hemodiálisis.
+
+# Parte A. Preparación y agrupamiento jerárquico
+
+## 1. Instalar paquetes
+
+**¿Para qué sirve?** Instala los paquetes necesarios. Se realiza una sola vez por computadora.
+
+```{r}
+install.packages("factoextra")
+install.packages("cluster")
+```
+
+## 2. Cargar librerías
+
+**¿Para qué sirve?** Activa los paquetes que utilizaremos en esta sesión de RStudio.
+
+```{r}
+library(factoextra)
+library(cluster)
+library(here)
+library(rio)
+library(tidyverse)
+```
+
+## 3. Importar la base de datos
+
+**¿Qué hacemos?** Cargamos el archivo `s13_hemodialisis.csv` desde la carpeta `data` del proyecto. La base simulada contiene 160 pacientes.
+
+```{r}
+hemo_data <- import(here("data", "s13_hemodialisis.csv"))
+```
+
+## 4. Seleccionar variables numéricas
+
+**¿Qué hacemos?** Retiramos `Sexo` y `Enfermedad_Renal` y usamos `id` para identificar cada fila.
+
+```{r}
+hemo_data_1 = hemo_data |> 
+  select(-Sexo, -Enfermedad_Renal) |> 
+  column_to_rownames("id")
+```
+
+## 5. Estandarizar las variables
+
+**¿Para qué sirve?** Coloca las variables en una escala comparable (media 0 y desviación estándar 1), para que las unidades originales no dominen el análisis.
+
+```{r}
+hemo_data_escalado = scale(hemo_data_1)
+```
+
+## 6. Revisar los datos originales
+
+**¿Qué muestra?** Las primeras seis filas antes de estandarizar.
+
+```{r}
+head(hemo_data_1)
+```
+
+## 7. Revisar los datos estandarizados
+
+**¿Qué muestra?** Las primeras seis filas después de estandarizar. Compara sus valores con el paso anterior.
+
+```{r}
+head(hemo_data_escalado)
+```
+
+## 8. Calcular las distancias
+
+**¿Para qué sirve?** Calcula la distancia euclidiana entre pacientes. Menor distancia significa mayor similitud en las variables analizadas.
+
+```{r}
+dist_hemo_data <- dist(hemo_data_escalado, method = "euclidean")
+```
+
+## 9. Visualizar las distancias (opcional)
+
+**¿Qué muestra?** Un mapa de calor de las distancias. Los bloques de colores permiten observar posibles patrones de similitud.
+
+```{r}
+fviz_dist(dist_hemo_data)
+```
+
+## 10. Crear el agrupamiento jerárquico
+
+**¿Qué hacemos?** Agrupamos los pacientes con el método de Ward (`ward.D2`) usando las distancias calculadas.
+
+```{r}
+dist_link_hemo_data <- hclust(d = dist_hemo_data, method = "ward.D2")
+```
+
+## 11. Dibujar el dendrograma
+
+**¿Qué muestra?** Un árbol de agrupamiento: las uniones a menor altura indican observaciones o grupos más similares.
+
+```{r}
+fviz_dend(dist_link_hemo_data, cex = 0.7)
+```
+
+## 12. Mostrar tres grupos en el dendrograma
+
+**¿Qué hacemos?** Coloreamos y delimitamos **3 clústeres** mediante `k = 3`. Es una elección para este ejercicio.
+
+```{r}
+fviz_dend(dist_link_hemo_data, 
+          k = 3,
+          cex = 0.5,
+          k_colors = c("#2E9FDF", "#E7B800", "#FC4E07"),
+          color_labels_by_k = TRUE, 
+          rect = TRUE)
+```
+
+# Parte B. Agrupamiento K-means
+**Diferencia principal:** aquí indicamos previamente cuántos grupos queremos formar (`k`).
+
+## 13. Preparar los datos para K-means
+
+**¿Qué hacemos?** Volvemos a escalar los datos numéricos para trabajar con K-means.
+
+```{r}
+hemo_data_escalado = scale(hemo_data_1)
+```
+
+## 14. Estimar el número de clústeres
+
+**¿Qué muestra?** El gráfico del codo (WSS). Buscamos el quiebre de la curva; la línea vertical señala `k = 3` como referencia del ejercicio.
+
+```{r}
+fviz_nbclust(hemo_data_escalado, kmeans, nstart = 25, method = "wss") + 
+  geom_vline(xintercept = 3, linetype = 2)
+```
+
+## 15. Ejecutar K-means
+
+**¿Qué hacemos?** Formamos 3 clústeres. `set.seed(123)` permite reproducir el resultado y `nstart = 25` prueba 25 inicializaciones.
+
+```{r}
+set.seed(123)
+km_res <- kmeans(hemo_data_escalado, 3, nstart = 25)
+```
+
+## 16. Consultar los resultados
+
+**¿Qué muestra?** Los centros (promedios) de cada clúster y el grupo asignado a cada paciente, entre otros resultados.
+
+```{r}
+km_res
+```
+
+El resultado muestra dos cosas:
+
+1.  **Las medias o centros de los clústeres** (*Cluster means*): una matriz cuyas filas corresponden al número de clúster (1 a 3) y cuyas columnas representan las variables.
+
+2.  **Un vector de asignación de clúster** (*Clustering vector*): un vector de números enteros (de 1 a 3) que indica a qué clúster ha sido asignado cada punto (para nuestro dataset, cada paciente).
+
+## 17. Graficar los clústeres
+
+**¿Qué muestra?** Los pacientes como puntos, agrupados por colores. La visualización usa componentes principales para representar varias variables en dos ejes.
+
+La función `fviz_cluster()` del paquete factoextra se puede usar para visualizar los clústeres generados por k-means. Esta función toma como argumentos los resultados del k-means y los datos originales (hemo_data_escalado).
+
+```{r}
+fviz_cluster(
+  km_res,
+  data = hemo_data_escalado,
+  palette = c("#2E9FDF", "#E7B800", "#FC4E07"),
+  ellipse.type = "euclid",
+  repel = TRUE,
+  ggtheme = theme_minimal()
+)
+```
+
+## Interpretación final
+**¿Qué observamos?** Se identificaron 3 clústeres de pacientes con características similares dentro de cada grupo. En el gráfico, los grupos aparecen diferenciados por colores: azul, amarillo y naranja.
+
+**¿Qué concluimos?** El método K-means permitió agrupar a los 160 pacientes según sus variables clínicas. Para determinar la utilidad clínica de estos grupos, se necesitan análisis adicionales.
+
+**Importante:** La base de datos utilizada es simulada y no corresponde a pacientes reales.

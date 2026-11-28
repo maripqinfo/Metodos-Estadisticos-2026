@@ -1,0 +1,411 @@
+---
+title: "GRUPO_08_PC1_3"
+author:
+  1) ASTRID SHANTALLE CAMACHO ALARCON
+  2) ANA DEL ROSARIO ORMEÑO ANTON
+  3) ALEXIA ESTEFANY GOMEZ MARTEL
+  4) MARIA DEL ROSARIO PEREZ QUISPE
+  5) THIAGO ANDRE VILLANUEVA BALVIN
+format: html
+editor: visual
+---
+
+## **PRÁCTICA CALIFICADA 3 (PC1-3)**
+
+## **1. Introducción y Fundamentos Teóricos**
+
+La estadística descriptiva constituye una etapa fundamental dentro del análisis de datos, ya que permite organizar, resumir y describir las características principales de un conjunto de observaciones. En el área de las ciencias de la salud, el uso de medidas descriptivas permite conocer las características de los pacientes y facilitar la interpretación de los datos antes de realizar análisis estadísticos posteriores.
+
+En esta práctica se realizará el resumen descriptivo de un conjunto de datos de pacientes mediante el lenguaje de programación R y el entorno de desarrollo RStudio. Para ello, se emplearán diferentes funciones que permiten resumir variables categóricas y numéricas, considerando medidas de frecuencia, tendencia central y dispersión.
+
+Las variables categóricas pueden resumirse mediante frecuencias absolutas y relativas, mientras que las variables numéricas pueden describirse mediante medidas como la media, mediana, desviación estándar, rango intercuartílico, valores mínimo y máximo. Asimismo, es posible realizar resúmenes estadísticos según diferentes grupos de pacientes mediante funciones como `group_by()` y `summarize()`.
+
+Finalmente, se utilizará el paquete `gtsummary` para la elaboración de la denominada **Tabla 1**, utilizada habitualmente en estudios de ciencias de la salud para presentar de manera organizada las características descriptivas de la población o muestra estudiada. La función `tbl_summary()` permite generar esta tabla a partir de las variables seleccionadas y también permite presentar los resultados de acuerdo con una variable de agrupación.
+
+## **2. Configuración de Paquetes e Importación del Dataset**
+
+Para realizar el resumen descriptivo de los datos y construir la Tabla 1, utilizaremos diferentes paquetes de R que facilitan la manipulación, importación y presentación de la información. En particular, se emplearán `tidyverse` para la manipulación de datos, `here` para establecer rutas de archivos, `rio` para importar el dataset, `gtsummary` para la construcción de la Tabla 1, `finalfit` para el etiquetado y recodificación de variables y `flextable` para la exportación de la tabla.
+
+## 2.1. Paquetes
+
+En caso de que los paquetes no se encuentren instalados en RStudio, pueden instalarse mediante la función `install.packages()`.
+
+**PAQUETES**
+
+```{r}
+install.packages("tidyverse")
+install.packages("here")
+install.packages("rio")
+install.packages("gtsummary")
+install.packages("finalfit")
+install.packages("flextable")
+```
+
+## 2.2. Librerías
+
+Una vez instalados los paquetes, se cargan mediante la función `library()`, permitiendo utilizar las funciones necesarias durante el análisis.
+
+**LIBRERÍAS**
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(finalfit)
+library(flextable)
+```
+
+## 2.3. Importación del Dataset
+
+Para comenzar el análisis, importamos el conjunto de datos utilizando la función `import()` del paquete `rio` y la función `here()` para establecer la ubicación del archivo dentro de la carpeta `data`.
+
+```{r}
+data_covid_19_diabetes = import(here("data", "covid_19_diabetes.csv"))
+```
+
+El dataset importado será almacenado en el objeto `data_covid_19_diabetes`, el cual será utilizado posteriormente para realizar la inspección y el resumen descriptivo de los datos.
+
+## **3. Inspección inicial de los Datos**
+
+Antes de realizar el resumen descriptivo de los datos, es necesario realizar una inspección inicial del dataset. Este procedimiento permite conocer la cantidad de observaciones y variables disponibles, así como identificar la estructura y el tipo de información contenida en cada variable.
+
+## 3.1. Dimensiones del Dataset
+
+Para conocer el número de filas y columnas que contiene el conjunto de datos, utilizamos la función `dim()`. Esta función permite identificar el número de observaciones y el número de variables presentes en el dataset.
+
+```{r}
+dim(data_covid_19_diabetes)
+```
+
+El resultado obtenido permite conocer las dimensiones generales del conjunto de datos, es decir, el número de observaciones registradas y la cantidad de variables disponibles para el análisis.
+
+## 3.2. Estructura del Dataset
+
+Para observar la estructura de las variables utilizamos la función `str()`. Esta función permite identificar el tipo de cada variable y conocer cómo se encuentra almacenada la información.
+
+```{r}
+str(data_covid_19_diabetes)
+```
+
+La inspección de la estructura permite diferenciar las variables según su tipo de dato, lo cual es importante para seleccionar posteriormente el procedimiento estadístico descriptivo correspondiente.
+
+## 3.3. Visualización de la Estructura de los Datos
+
+También utilizamos la función `glimpse()` para obtener una visualización resumida de la estructura del dataset. Esta función permite observar de manera rápida las variables y algunos de los valores contenidos en ellas.
+
+```{r}
+glimpse(data_covid_19_diabetes)
+```
+
+La revisión inicial de los datos permite identificar las características generales del dataset y facilita la selección de las funciones que serán utilizadas posteriormente para resumir las variables categóricas y numéricas.
+
+## **4. Procedimiento para el Resumen de Datos**
+
+Una vez realizada la inspección inicial del dataset, se procede a realizar el resumen descriptivo de los datos. Este procedimiento permite organizar y sintetizar la información de acuerdo con el tipo de variable, utilizando diferentes medidas estadísticas.
+
+Para las variables categóricas se emplean frecuencias absolutas y relativas. En el caso de las variables numéricas, se utilizan medidas de tendencia central y dispersión. Asimismo, se pueden realizar resúmenes estadísticos considerando diferentes grupos de observaciones.
+
+## 4.1. Resumen de Variables Categóricas
+
+Las variables categóricas representan características que se encuentran organizadas en diferentes categorías. Para describirlas se utilizan principalmente las frecuencias absolutas y relativas, las cuales permiten conocer cómo se distribuyen las observaciones.
+
+#### 4.1.1. Frecuencias Absolutas
+
+La frecuencia absoluta corresponde al número de observaciones que pertenecen a cada categoría. Para obtenerla se utiliza la función `table()`.
+
+```{r}
+table(data_covid_19_diabetes$desenla_fallecido)
+```
+
+El resultado permite identificar la cantidad de observaciones correspondiente a cada categoría de la variable analizada.
+
+#### 4.1.2. Frecuencias Relativas
+
+Las frecuencias relativas permiten expresar la distribución de las categorías en proporciones respecto al total de observaciones. Para obtenerlas se utiliza la función `prop.table()`.
+
+```{r}
+prop.table(table(data_covid_19_diabetes$desenla_fallecido))
+```
+
+El resultado permite observar la proporción que representa cada categoría dentro del conjunto de datos.
+
+#### 4.1.3. Identificación de Valores Perdidos
+
+Para identificar la posible presencia de valores perdidos en una variable categórica se puede utilizar el argumento `useNA = "ifany"` dentro de la función `table()`.
+
+```{r}
+table(data_covid_19_diabetes$desenla_fallecido, useNA = "ifany")
+```
+
+Esta opción permite identificar si existen datos faltantes en la variable analizada.
+
+## 4.2. Resumen de Variables Numéricas
+
+Las variables numéricas pueden resumirse mediante medidas de tendencia central y dispersión. Entre las principales medidas se encuentran la media, desviación estándar, mediana, rango intercuartílico y los valores mínimo y máximo.
+
+#### 4.2.1. Media
+
+La media corresponde al promedio de los valores observados en una variable numérica. Para calcularla se utiliza la función `mean()`.
+
+```{r}
+mean(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La media permite obtener un valor representativo del promedio de la variable analizada.
+
+#### 4.2.2. Desviación Estándar
+
+La desviación estándar permite describir la dispersión de los datos respecto a la media. Para calcularla se utiliza la función `sd()`.
+
+```{r}
+sd(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+Una mayor desviación estándar indica una mayor dispersión de los valores alrededor de la media.
+
+#### 4.2.3. Mediana
+
+La mediana corresponde al valor central de una distribución ordenada. Para obtenerla se utiliza la función `median()`.
+
+```{r}
+median(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+La mediana permite describir la posición central de los datos y puede ser especialmente útil cuando la distribución presenta valores extremos.
+
+#### 4.2.4. Rango Intercuartílico
+
+El rango intercuartílico (IQR) corresponde a la diferencia entre el tercer y el primer cuartil y permite describir la dispersión del 50 % central de las observaciones.
+
+```{r}
+IQR(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+El rango intercuartílico permite conocer la amplitud de los valores comprendidos entre el primer y tercer cuartil.
+
+#### 4.2.5. Valores Mínimo y Máximo
+
+Los valores mínimo y máximo permiten identificar los extremos observados en una variable numérica. Para obtenerlos se utilizan las funciones `min()` y `max()`.
+
+```{r}
+min(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+```{r}
+max(data_covid_19_diabetes$duraci_hospita_diaz, na.rm = TRUE)
+```
+
+Estos valores permiten conocer el intervalo en el que se encuentran las observaciones de la variable analizada.
+
+#### 4.2.6. Función `summary()`
+
+La función `summary()` proporciona un resumen general de una variable numérica, incluyendo los valores mínimo y máximo, los cuartiles, la mediana y la media.
+
+```{r}
+summary(data_covid_19_diabetes$duraci_hospita_diaz)
+```
+
+Esta función permite obtener de manera rápida las principales medidas descriptivas de una variable numérica.
+
+## 4.3. Resumen de Datos por Grupos
+
+Además de realizar resúmenes generales, es posible describir las variables de acuerdo con diferentes grupos de observaciones. Para ello se utilizan principalmente las funciones `group_by()` y `summarize()`.
+
+#### 4.3.1. Agrupación mediante `group_by()` y `summarize()`
+
+La función `group_by()` permite establecer una variable de agrupación y `summarize()` permite calcular medidas estadísticas para cada uno de los grupos.
+
+```{r}
+data_covid_19_diabetes %>%
+  group_by(desenla_fallecido) %>%
+  summarize(
+    media = mean(duraci_hospita_diaz, na.rm = TRUE),
+    mediana = median(duraci_hospita_diaz, na.rm = TRUE),
+    desviacion_estandar = sd(duraci_hospita_diaz, na.rm = TRUE)
+  )
+```
+
+El resultado permite obtener las medidas descriptivas de la duración de hospitalización para cada categoría de severidad.
+
+#### 4.3.2. Resumen de Múltiples Varibles con `across()`
+
+La función `across()` permite aplicar una misma función a múltiples variables de manera simultánea, facilitando la elaboración de resúmenes estadísticos.
+
+```{r}
+data_covid_19_diabetes %>%
+  group_by(desenla_fallecido) %>%
+  summarize(
+    across(
+      c(duraci_hospita_diaz, Edad, Saturación_O2, Temperatura),
+      ~ mean(.x, na.rm = TRUE)
+    )
+  )
+```
+
+Este procedimiento permite obtener el promedio de las variables numéricas para cada grupo definido por la variable de agrupación.
+
+## **5. Creación de la Tabla 1**
+
+La Tabla 1 permite presentar de manera organizada las características descriptivas de la población estudiada. Para su elaboración se utilizará el paquete `gtsummary` y la función `tbl_summary()`, que permite resumir las variables seleccionadas de acuerdo con su tipo y, cuando corresponde, según una variable de agrupación.
+
+## 5.1. Selección de Variables
+
+Para construir la Tabla 1 se seleccionan las variables de interés del conjunto de datos. Estas variables pueden incluir características categóricas y numéricas de los pacientes.
+
+En este caso, se utilizará como variable de agrupación `severidad_rec`, mientras que las demás variables de interés serán incorporadas posteriormente de acuerdo con las características del dataset.
+
+```{r}
+data_covid_19_diabetes %>% 
+  select( 
+    desenla_fallecido, 
+    Edad, 
+    duraci_hospita_diaz, 
+    Saturación_O2, 
+    Temperatura 
+  )
+```
+
+La selección permite trabajar únicamente con las variables que serán consideradas para la elaboración de la Tabla 1.
+
+## 5.2. Preparación y Etiquetado de Variables
+
+Antes de generar la tabla, es importante que las variables presenten nombres y categorías comprensibles. El paquete `finalfit` permite facilitar el etiquetado de las variables para mejorar la presentación de los resultados.
+
+```{r}
+data_covid_19_diabetes %>% 
+  select( 
+    desenla_fallecido, 
+    Edad, 
+    duraci_hospita_diaz, 
+    Saturación_O2, 
+    Temperatura 
+  )
+```
+
+El etiquetado permite mejorar la interpretación de las variables cuando son presentadas en tablas descriptivas.
+
+## 5.3. Creación de la Tabla 1 con `tbl_summary()`
+
+La función `tbl_summary()` permite generar una tabla descriptiva de las variables seleccionadas, identificando automáticamente diferentes tipos de variables y aplicando medidas estadísticas apropiadas.
+
+```{r}
+tabla_1 <- data_covid_19_diabetes %>% 
+  select( 
+    desenla_fallecido, 
+    Edad, 
+    duraci_hospita_diaz, 
+    Saturación_O2, 
+    Temperatura 
+  ) %>% 
+  tbl_summary( 
+    by = desenla_fallecido, 
+    missing = "ifany"
+  ) 
+
+tabla_1
+```
+
+El resultado se almacena en el objeto `tabla_1`, que posteriormente podrá ser modificado y presentado con un formato adecuado.
+
+## 5.4. Tabla 1 según Variable de Agrupación
+
+La Tabla 1 puede organizarse de acuerdo con una variable de agrupación para comparar las características descriptivas entre los diferentes grupos. En este análisis, la variable `desenla_fallecido` permite presentar los resultados de acuerdo con el desenlace registrado para cada paciente.
+
+La tabla obtenida en la sección anterior presenta las variables descriptivas separadas en dos grupos: pacientes con desenlace **No** y pacientes con desenlace **Sí**.
+
+```{r}
+tabla_1 
+```
+
+La utilización de una variable de agrupación permite comparar las medidas descriptivas de las variables seleccionadas entre los grupos definidos.
+
+## 5.5. Configuración del Idioma y Estilo
+
+El paquete `gtsummary` permite modificar la presentación de las tablas mediante diferentes temas. En este caso, se utilizará el idioma español y el estilo de publicación JAMA para mejorar la presentación de la Tabla 1.
+
+```{r}
+theme_gtsummary_language(language = "es") 
+```
+
+```{r}
+theme_gtsummary_journal(journal = "jama")
+```
+
+Después de aplicar estos temas, se vuelve a generar la Tabla 1 para visualizar los cambios realizados en su presentación.
+
+```{r}
+tabla_1 <- data_covid_19_diabetes %>% 
+  select( 
+    desenla_fallecido, 
+    Edad, 
+    duraci_hospita_diaz, 
+    Saturación_O2, 
+    Temperatura
+  ) %>% 
+  tbl_summary( 
+    by = desenla_fallecido, 
+    missing = "ifany"
+  )
+
+tabla_1
+```
+
+La aplicación del idioma y del estilo permite presentar la tabla de manera más adecuada para un informe académico en ciencias de la salud.
+
+## 5.6. Incorporación de la Columna de Totales
+
+Además de presentar los resultados según la variable de agrupación, es posible incorporar una columna que muestre el resumen general de toda la población estudiada. Para ello, `gtsummary` dispone de la función `add_overall()`.
+
+Asimismo, mediante `modify_spanning_header()` se puede agregar un encabezado que identifique las columnas correspondientes a los grupos de la variable de agrupación.
+
+```{r}
+tabla_1 <- tabla_1 %>% 
+  add_overall() %>% 
+  modify_spanning_header( 
+    c("stat_1", "stat_2") ~ "**Desenlace del paciente**"
+  ) 
+
+tabla_1
+```
+
+La incorporación de la columna de totales permite observar las características descriptivas de toda la población, además de facilitar la comparación entre los grupos definidos por `desenla_fallecido`.
+
+## **6. Exportación de la Tabla 1**
+
+Una vez finalizada la elaboración de la Tabla 1, esta puede convertirse a un formato compatible con documentos de Word. Para ello, se utiliza la función `as_flex_table()` del paquete `gtsummary`, que permite convertir la tabla en un objeto de tipo `flextable`.
+
+## 6.1. Conversión de la Tabla 1
+
+La función `as_flex_table()` permite convertir la Tabla 1 elaborada con `gtsummary` a un formato que posteriormente puede ser exportado a un documento de Word.
+
+```{r}
+tabla_1_word <- as_flex_table(tabla_1) 
+
+tabla_1_word
+```
+
+La conversión permite conservar la estructura y presentación de la Tabla 1 para su posterior exportación.
+
+## 6.2. Exportación a Word
+
+Una vez convertida la Tabla 1 a un objeto `flextable`, es posible exportarla a un documento de Word mediante la función `save_as_docx()` del paquete `flextable`.
+
+```{r}
+save_as_docx( 
+  tabla_1_word, 
+  path = "Tabla_1.docx"
+)
+```
+
+El archivo generado se guardará con el nombre `Tabla_1.docx` en la carpeta de trabajo del proyecto. Este documento puede utilizarse posteriormente para incorporar la Tabla 1 al informe final.
+
+## **7. Conclusiones**
+
+La estadística descriptiva permite organizar y resumir la información contenida en un conjunto de datos mediante diferentes procedimientos estadísticos. En esta práctica se aplicaron métodos para describir variables categóricas y numéricas, utilizando frecuencias, medidas de tendencia central y medidas de dispersión.
+
+Asimismo, se realizó la inspección inicial del dataset para conocer su estructura y los tipos de variables disponibles antes de iniciar el análisis descriptivo. Posteriormente, se utilizaron funciones de R como `table()`, `prop.table()`, `mean()`, `sd()`, `median()`, `IQR()` y `summary()` para obtener diferentes medidas de resumen.
+
+También se aplicaron las funciones `group_by()` y `summarize()` para obtener información descriptiva de acuerdo con diferentes grupos. Finalmente, mediante el paquete `gtsummary` y la función `tbl_summary()`, se elaboró la Tabla 1, permitiendo presentar de manera organizada las características descriptivas de los datos.
+
+La utilización de R y Quarto permite documentar de manera reproducible el procedimiento realizado, integrando la explicación del análisis, el código empleado y los resultados obtenidos en un mismo documento.

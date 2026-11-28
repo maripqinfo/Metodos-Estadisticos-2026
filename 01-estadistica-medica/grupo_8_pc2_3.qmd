@@ -1,0 +1,633 @@
+---
+title: "grupo_8_pc2_3"
+subtitle: "COVID-19 y diabetes mellitus — Semanas 9 y 10"
+author:
+  - "1. ASTRID SHANTALLE CAMACHO ALARCON"
+  - "2. ANA DEL ROSARIO ORMEÑO ANTON"
+  - "3. ALEXIA ESTEFANY GOMEZ MARTEL"
+  - "4. MARIA DEL ROSARIO PEREZ QUISPE"
+  - "5. THIAGO ANDRE VILLANUEVA BALVIN"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+editor: visual
+---
+
+# Preparación de la base de datos
+
+En esta práctica se utiliza la base de datos `covid_19_diabetes.csv`, con 686 registros y 85 variables. Se aplican los procedimientos aprendidos de regresión lineal simple, prueba t de Student para muestras independientes y análisis de varianza (ANOVA) de una vía.
+
+Los paquetes se deben instalar una sola vez, desde la consola, si todavía no están instalados. La preparación e importación siguientes se ejecutan una sola vez en el documento unificado de las semanas 9 y 10.
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(car)
+library(flextable)
+```
+
+```{r}
+covid_diabetes <- import(here("data", "covid_19_diabetes.csv"))
+dim(covid_diabetes)
+names(covid_diabetes)
+str(covid_diabetes)
+```
+
+```{r}
+table(covid_diabetes$desenla_fallecido, useNA = "ifany")
+table(covid_diabetes$edad, useNA = "ifany")
+summary(covid_diabetes$Glucosa)
+sum(covid_diabetes$Glucosa == 0, na.rm = TRUE)
+```
+
+**Nota sobre la calidad de los datos.** En el archivo proporcionado, 203 registros de `Glucosa` tienen el valor 0. El archivo no indica por sí mismo si esos valores representan mediciones verdaderas, valores omitidos o una codificación especial. En los ejercicios siguientes se conservan tal como están registrados. Antes de presentar conclusiones clínicas definitivas debe aclararse su significado, ya que pueden modificar los resultados estadísticos. La base tampoco confirma si la medición de glucosa se realizó en ayunas.
+
+# SEMANA 9
+
+## 1 Regresión lineal simple
+
+### 1.1 El problema en este ejercicio
+
+Evaluaremos la asociación entre la edad de los pacientes y sus niveles de glucosa. La variable dependiente es `Glucosa` (mg/dL) y la variable predictora es `Edad` (años).
+
+Comenzamos con el histograma de glucosa y su media.
+
+```{r}
+covid_diabetes |>
+  ggplot(aes(x = Glucosa)) +
+  geom_histogram(color = "white", bins = 30) +
+  labs(x = "Glucosa (mg/dL)", y = "Frecuencia") +
+  geom_vline(
+    xintercept = mean(covid_diabetes$Glucosa, na.rm = TRUE),
+    color = "darkred", linewidth = 1.5
+  )
+```
+
+```{r}
+mean(covid_diabetes$Glucosa, na.rm = TRUE)
+```
+
+### 1.2 Notación del modelo de regresión lineal simple
+
+La regresión lineal simple describe la relación entre un desenlace numérico y un predictor numérico:
+
+$$
+Y = \beta_0 + \beta_1 X + \varepsilon
+$$
+
+En este ejercicio, $Y$ representa los niveles de glucosa y $X$ la edad. La pendiente $\beta_1$ expresa el cambio promedio estimado de glucosa por cada año adicional de edad. El intercepto corresponde al valor esperado cuando la edad es cero, que puede carecer de utilidad clínica para esta población.
+
+Visualizamos la relación y la recta de regresión.
+
+```{r}
+plot(Glucosa ~ Edad, data = covid_diabetes,
+     col = "gray", ylab = "Glucosa (mg/dL)", xlab = "Edad (años)",
+     las = 1, pch = 20, font.lab = 2, font.axis = 2)
+abline(lm(Glucosa ~ Edad, data = covid_diabetes),
+       lwd = 2, col = "darkred")
+```
+
+### 1.3 Ajustamos el modelo
+
+```{r}
+modelo_ejemplo <- lm(Glucosa ~ Edad, data = covid_diabetes)
+summary(modelo_ejemplo)
+```
+
+### 1.4 Interpretación del modelo
+
+```{r}
+summary(modelo_ejemplo)$coef
+```
+
+La tabla de coeficientes presenta el intercepto, la pendiente de `Edad`, su error estándar, el estadístico t y el valor p. La pendiente indica la magnitud y dirección de la asociación lineal. El valor R-cuadrado ($R^2$), disponible en `summary(modelo_ejemplo)`, indica la proporción de variabilidad de los niveles de glucosa explicada estadísticamente por la edad.
+
+La conclusión deberá redactarse con los resultados calculados en RStudio, sin reutilizar coeficientes ni valores p de la base de ejemplo del doctor.
+
+### 1.5 Tabla para el reporte científico
+
+```{r}
+theme_gtsummary_language(language = "es")
+tabla_reporte <- modelo_ejemplo |>
+  tbl_regression(
+    intercept = TRUE,
+    estimate_fun = function(x) style_sigfig(x, digits = 4),
+    pvalue_fun = function(x) style_pvalue(x, digits = 3),
+    label = list(Edad ~ "Edad (años)")
+  ) |>
+  modify_caption("Regresión de glucosa (mg/dL) en función de la edad de pacientes con COVID-19 y diabetes")
+tabla_reporte
+```
+
+Exportamos la tabla a Word en la carpeta `resultados`.
+
+```{r}
+if (!dir.exists(here("resultados"))) dir.create(here("resultados"))
+tabla_reporte |>
+  as_flex_table() |>
+  flextable::save_as_docx(
+    path = here("resultados", "COVID_DIABETES_REGRESION_LINEAL.docx")
+  )
+```
+
+## 2 Prueba t de Student para muestras independientes
+
+### 2.1 El problema y los supuestos
+
+Se compararán los niveles promedio de glucosa entre los pacientes no fallecidos (`No`) y fallecidos (`Sí`), según la variable `desenla_fallecido`.
+
+La hipótesis nula establece que las medias de glucosa son iguales en ambos grupos. La hipótesis alternativa establece que difieren. Se requiere independencia de las observaciones y se debe considerar la normalidad de los datos de cada grupo. La prueba t clásica además supone varianzas iguales.
+
+### 2.2 Resumen y visualización
+
+```{r}
+covid_diabetes |>
+  group_by(desenla_fallecido) |>
+  summarise(
+    count = n(),
+    n_glucosa = sum(!is.na(Glucosa)),
+    mean = mean(Glucosa, na.rm = TRUE),
+    sd = sd(Glucosa, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+```{r}
+covid_diabetes |>
+  filter(!is.na(desenla_fallecido), !is.na(Glucosa)) |>
+  ggplot(aes(x = desenla_fallecido, y = Glucosa)) +
+  geom_boxplot() +
+  labs(x = "Fallecimiento", y = "Glucosa (mg/dL)")
+```
+
+### 2.3 Supuesto 1: Normalidad
+
+Aplicamos la prueba de Shapiro-Wilk por separado a cada grupo. Para realizarla se requieren entre 3 y 5000 valores válidos y que los valores no sean todos idénticos.
+
+```{r}
+covid_diabetes |>
+  filter(desenla_fallecido == "No", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+```{r}
+covid_diabetes |>
+  filter(desenla_fallecido == "Sí", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+### 2.4 Supuesto 2: Homogeneidad de varianzas
+
+La prueba F permite evaluar la igualdad de varianzas entre los dos grupos. Su interpretación supone distribuciones aproximadamente normales.
+
+```{r}
+var.test(Glucosa ~ desenla_fallecido, data = covid_diabetes)
+```
+
+En la ejecución realizada previamente con la base suministrada se obtuvo **p = 0.2038**. Este resultado no mostró evidencia estadísticamente significativa de varianzas diferentes, aunque no demuestra que sean idénticas.
+
+### 2.5 Prueba t de Student
+
+```{r}
+t.test(Glucosa ~ desenla_fallecido,
+       data = covid_diabetes,
+       var.equal = TRUE)
+```
+
+**Interpretación de los resultados obtenidos previamente:** el promedio de glucosa fue de **124.63 mg/dL** en pacientes no fallecidos y **137.44 mg/dL** en pacientes fallecidos. El valor p de la prueba t clásica fue **0.2429**, mayor que el nivel de significancia de 0.05. Por tanto, bajo los supuestos del procedimiento, no se encontró una diferencia estadísticamente significativa entre los promedios de ambos grupos. Esta interpretación queda sujeta a la revisión de normalidad y a la aclaración de los registros de glucosa iguales a cero.
+
+## 3 Análisis de varianza (ANOVA) de una vía
+
+### 3.1 El problema y los supuestos
+
+El ANOVA de una vía permite comparar niveles promedio de glucosa entre los **cuatro grupos** registrados en `edad`: `0-60`, `>60`, `>70` y `>80`. Estas son etiquetas de categorías en el archivo; para el ANOVA se tratan como grupos distintos, sin volver a construir intervalos a partir de `Edad`.
+
+La hipótesis nula es que todos los grupos presentan la misma media de glucosa. La hipótesis alternativa es que al menos una media difiere. Se debe evaluar independencia, normalidad aproximada de los residuos y homogeneidad de varianzas.
+
+### 3.2 Resumen y visualización
+
+```{r}
+covid_diabetes <- covid_diabetes |>
+  mutate(edad = as.factor(edad))
+table(covid_diabetes$edad, useNA = "ifany")
+```
+
+```{r}
+covid_diabetes |>
+  group_by(edad) |>
+  summarise(
+    count = n(),
+    n_glucosa = sum(!is.na(Glucosa)),
+    mean = mean(Glucosa, na.rm = TRUE),
+    sd = sd(Glucosa, na.rm = TRUE),
+    min = if (all(is.na(Glucosa))) NA_real_ else min(Glucosa, na.rm = TRUE),
+    max = if (all(is.na(Glucosa))) NA_real_ else max(Glucosa, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+```{r}
+covid_diabetes |>
+  filter(!is.na(edad), !is.na(Glucosa)) |>
+  ggplot(aes(x = edad, y = Glucosa)) +
+  geom_boxplot() +
+  labs(x = "Grupos de edad", y = "Glucosa (mg/dL)")
+```
+
+### 3.3 Supuesto 1: Normalidad de los grupos
+
+Aplicamos Shapiro-Wilk por separado a los cuatro grupos que figuran en el archivo.
+
+**Grupo 0-60**
+
+```{r}
+covid_diabetes |>
+  filter(edad == "0-60", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+**Grupo \>60**
+
+```{r}
+covid_diabetes |>
+  filter(edad == ">60", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+**Grupo \>70**
+
+```{r}
+covid_diabetes |>
+  filter(edad == ">70", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+**Grupo \>80**
+
+```{r}
+covid_diabetes |>
+  filter(edad == ">80", !is.na(Glucosa)) |>
+  summarise(shapiro = list(shapiro.test(Glucosa))) |>
+  pull(shapiro)
+```
+
+### 3.4 Supuesto 2: Homogeneidad de varianzas
+
+La prueba de Levene evalúa si las varianzas de glucosa son similares entre los grupos de edad.
+
+```{r}
+leveneTest(Glucosa ~ edad, data = covid_diabetes)
+```
+
+La conclusión sobre igualdad de varianzas debe escribirse a partir del valor p de esta prueba. Un valor p mayor que 0.05 indica que no se detectó una diferencia estadísticamente significativa entre las varianzas; no prueba que sean exactamente iguales.
+
+### 3.5 ANOVA de una vía
+
+```{r}
+res_anova <- aov(Glucosa ~ edad, data = covid_diabetes)
+summary(res_anova)
+```
+
+**Interpretación:** el valor p de `summary(res_anova)` permitirá determinar si hay evidencia de diferencias entre las medias de glucosa de los cuatro grupos de edad. Si p es menor que 0.05, se rechaza la hipótesis de igualdad de medias; si es mayor o igual a 0.05, no se rechaza. La validez de esta interpretación depende de los supuestos del modelo.
+
+### 3.6 Comparaciones múltiples de Tukey
+
+Cuando se desee identificar entre qué grupos existen diferencias, se utiliza la prueba Tukey HSD.
+
+```{r}
+TukeyHSD(res_anova)
+```
+
+Se interpretarán los intervalos de confianza y valores p ajustados de cada comparación, sin anticipar conclusiones antes de ejecutar el análisis.
+
+## Consideraciones para el reporte
+
+Estos procedimientos son análisis de asociación y comparación de grupos, no pruebas de causalidad. Las conclusiones deben limitarse a los datos disponibles. Debe verificarse especialmente el significado de los valores cero de `Glucosa` antes de usar estos resultados como evidencia clínica definitiva.
+
+# SEMANA 10: REGRESIÓN LOGÍSTICA Y REGRESIÓN DE POISSON
+
+## Preparación de los datos
+
+Para esta práctica utilizaremos los paquetes empleados durante las sesiones de clase.
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+```
+
+### Cargando los datos
+
+Utilizaremos la base de datos de COVID-19 y diabetes.
+
+```{r}
+covid_diabetes <- import(here("data", "covid_19_diabetes.csv"))
+```
+
+```{r}
+dim(covid_diabetes)
+```
+
+### Sobre los datos para esta práctica
+
+El conjunto de datos `covid_diabetes` contiene 686 observaciones y 85 variables relacionadas con COVID-19 y diabetes. Incluye información sobre el desenlace de los pacientes, edad, diabetes mellitus complicada, enfermedad renal y duración de hospitalización.
+
+Los análisis desarrollados en esta práctica son univariados o no ajustados. Por tanto, los resultados permiten evaluar asociaciones estadísticas, pero no establecer relaciones causales.
+
+## 1 Regresión logística binaria
+
+La regresión logística binaria permite evaluar la asociación entre una variable dependiente dicotómica y una o más variables predictoras.
+
+En este ejercicio, analizaremos el fallecimiento de los pacientes con COVID-19 y diabetes utilizando como predictores la presencia de diabetes mellitus complicada y la edad.
+
+### 1.1 Aspectos básicos para la interpretación de la regresión logística
+
+**¿Qué son los odds (posibilidades)?**
+
+Los odds expresan la relación entre la probabilidad de que ocurra un evento y la probabilidad de que no ocurra. Se calculan como p/(1-p).
+
+**¿Qué son los Odds Ratio (OR)?**
+
+El Odds Ratio (OR) compara los odds de un evento entre grupos o según el cambio de una variable predictora.
+
+- OR mayor que 1: mayores odds del evento.
+- OR menor que 1: menores odds del evento.
+- OR igual a 1: ausencia de asociación en términos de odds.
+
+### 1.2 Regresión logística con un predictor categórico
+
+Evaluaremos la asociación entre diabetes mellitus complicada y fallecimiento.
+
+Primero verificamos las categorías registradas en nuestra base de datos.
+
+```{r}
+table(covid_diabetes$diabetes_mell_complicada, useNA = "ifany")
+table(covid_diabetes$desenla_fallecido, useNA = "ifany")
+table(covid_diabetes$enfer_renal, useNA = "ifany")
+```
+
+Convertimos las variables categóricas a factores y establecemos la categoría "No" como referencia.
+
+```{r}
+diabetes_covid_1 <- covid_diabetes |>
+  mutate(
+    diabetes_mell_complicada = relevel(
+      as.factor(diabetes_mell_complicada), ref = "No"
+    ),
+    desenla_fallecido = relevel(
+      as.factor(desenla_fallecido), ref = "No"
+    ),
+    enfer_renal = relevel(
+      as.factor(enfer_renal), ref = "No"
+    )
+  )
+```
+
+Ajustamos el modelo de regresión logística mediante la función `glm()` con `family = binomial`.
+
+```{r}
+regre_log <- glm(
+  desenla_fallecido ~ diabetes_mell_complicada,
+  family = binomial,
+  data = diabetes_covid_1
+)
+
+summary(regre_log)
+```
+
+Calculamos el Odds Ratio (OR) exponenciando el coeficiente.
+
+```{r}
+exp(coef(regre_log)[-1])
+```
+
+Calculamos el intervalo de confianza al 95 % para el OR.
+
+```{r}
+exp(confint(regre_log))[-1, , drop = FALSE]
+```
+
+### 1.3 Interpretación de la regresión logística categórica
+
+Se realizó una regresión logística binaria para evaluar la asociación entre diabetes mellitus complicada y fallecimiento en los pacientes con COVID-19 y diabetes.
+
+La interpretación se realizará considerando el OR, su intervalo de confianza al 95 % y el valor p obtenido.
+
+Si el valor p es menor que 0.05, se considerará que existe evidencia estadísticamente significativa de asociación entre las variables.
+
+### 1.4 Regresión logística con un predictor numérico
+
+Evaluaremos la asociación entre la edad y el fallecimiento de los pacientes.
+
+La variable `Edad` se utilizará como predictor numérico, expresado en años.
+
+### 1.5 Ajustamos el modelo
+
+```{r}
+regre_log_1 <- glm(
+  desenla_fallecido ~ Edad,
+  family = binomial,
+  data = diabetes_covid_1
+)
+
+summary(regre_log_1)$coef
+```
+
+Calculamos el OR por cada año adicional de edad.
+
+```{r}
+exp(coef(regre_log_1)[-1])
+```
+
+Calculamos el intervalo de confianza al 95 %.
+
+```{r}
+exp(confint(regre_log_1))[-1, , drop = FALSE]
+```
+
+### 1.6 Interpretación de la regresión logística numérica
+
+Se evaluó la asociación entre la edad y el fallecimiento de los pacientes con COVID-19 y diabetes.
+
+El OR permitirá identificar cómo cambian las odds de fallecimiento por cada año adicional de edad.
+
+La significancia estadística se determinará utilizando el valor p obtenido del modelo.
+
+### 1.7 Reporte de resultados de regresión logística
+
+Utilizaremos la función `tbl_uvregression()` para presentar los resultados de las regresiones logísticas univariadas.
+
+```{r}
+theme_gtsummary_language(language = "es")
+```
+
+```{r}
+tabla_reg_logi <- diabetes_covid_1 |>
+  tbl_uvregression(
+    include = c(Edad, enfer_renal, diabetes_mell_complicada),
+    y = desenla_fallecido,
+    method = glm,
+    method.args = list(family = binomial),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      Edad ~ "Edad (años)",
+      enfer_renal ~ "Enfermedad renal",
+      diabetes_mell_complicada ~ "Diabetes mellitus complicada"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**OR no ajustado**",
+    p.value = "**Valor p**"
+  )
+```
+
+Visualizamos la tabla de resultados.
+
+```{r}
+tabla_reg_logi
+```
+
+## 2 Regresión de Poisson
+
+La regresión de Poisson es un modelo lineal generalizado utilizado para analizar variables de conteo.
+
+En esta práctica evaluaremos la asociación entre la duración de hospitalización, expresada en días, y determinadas características de los pacientes con COVID-19 y diabetes.
+
+### 2.1 Sobre los datos para esta práctica
+
+Utilizaremos las siguientes variables:
+
+- `duraci_hospita_diaz`: duración de hospitalización en días.
+- `diabetes_mell_complicada`: diabetes mellitus complicada.
+- `enfer_renal`: presencia de enfermedad renal.
+- `Edad`: edad del paciente en años.
+
+### 2.2 El problema en este ejercicio
+
+Evaluaremos si la duración de hospitalización se asocia con diabetes mellitus complicada, enfermedad renal y edad.
+
+Para aplicar el modelo de Poisson, la duración debe estar registrada como un conteo entero no negativo.
+
+```{r}
+summary(covid_diabetes$duraci_hospita_diaz)
+```
+
+### 2.3 Ajustamos los modelos de regresión de Poisson
+
+Utilizaremos la función `glm()` con `family = "poisson"` y `summary()` para examinar los resultados.
+
+**Modelo 1: Diabetes mellitus complicada**
+
+```{r}
+reg_poisson1 <- glm(
+  duraci_hospita_diaz ~ diabetes_mell_complicada,
+  data = diabetes_covid_1,
+  family = "poisson"
+)
+
+summary(reg_poisson1)
+```
+
+**Modelo 2: Enfermedad renal**
+
+```{r}
+reg_poisson2 <- glm(
+  duraci_hospita_diaz ~ enfer_renal,
+  data = diabetes_covid_1,
+  family = "poisson"
+)
+
+summary(reg_poisson2)
+```
+
+**Modelo 3: Edad**
+
+```{r}
+reg_poisson3 <- glm(
+  duraci_hospita_diaz ~ Edad,
+  data = diabetes_covid_1,
+  family = "poisson"
+)
+
+summary(reg_poisson3)
+```
+
+### 2.4 Evaluación de la dispersión
+
+Para revisar la posible sobredispersión, calcularemos la relación entre la desviación residual y sus grados de libertad en cada modelo.
+
+```{r}
+c(
+  modelo_1 = deviance(reg_poisson1) / df.residual(reg_poisson1),
+  modelo_2 = deviance(reg_poisson2) / df.residual(reg_poisson2),
+  modelo_3 = deviance(reg_poisson3) / df.residual(reg_poisson3)
+)
+```
+
+Los valores considerablemente mayores que 1 pueden indicar sobredispersión, por lo que los resultados del modelo de Poisson deberán interpretarse con precaución.
+
+### 2.5 Reporte de resultados de regresión de Poisson
+
+Utilizaremos `tbl_uvregression()` para presentar los resultados de los modelos univariados.
+
+Los coeficientes exponenciados representan razones de conteos esperados de días de hospitalización.
+
+```{r}
+tabla_reg_poisson <- diabetes_covid_1 |>
+  tbl_uvregression(
+    include = c(diabetes_mell_complicada, enfer_renal, Edad),
+    y = duraci_hospita_diaz,
+    method = glm,
+    method.args = list(family = poisson),
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      diabetes_mell_complicada ~ "Diabetes mellitus complicada",
+      enfer_renal ~ "Enfermedad renal",
+      Edad ~ "Edad (años)"
+    )
+  ) |>
+  bold_labels() |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**Razón de conteos no ajustada**",
+    p.value = "**Valor p**"
+  )
+```
+
+Visualizamos la tabla.
+
+```{r}
+tabla_reg_poisson
+```
+
+### 2.6 Interpretación de los resultados
+
+Se realizó un análisis de regresión de Poisson para evaluar la asociación entre la duración de hospitalización y las variables diabetes mellitus complicada, enfermedad renal y edad en pacientes con COVID-19 y diabetes.
+
+Los resultados se interpretarán mediante las razones de conteos estimadas, sus intervalos de confianza al 95 % y los valores p.
+
+Una razón mayor que 1 representa un mayor número esperado de días de hospitalización, mientras que una razón menor que 1 representa un menor número esperado de días, en comparación con el grupo de referencia o por unidad de incremento del predictor.
+
+La interpretación final dependerá de los resultados obtenidos y de la evaluación de la sobredispersión.

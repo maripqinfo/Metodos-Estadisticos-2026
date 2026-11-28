@@ -1,0 +1,496 @@
+---
+title: "grupo_08_3_1"
+integrantes: "PEREZ QUISPE, MARIA DEL ROSARIO "
+              "CAMACHO ALARCON, ASTRY SHANTALL"  
+format: html
+editor: visual
+---
+
+# Preparación de los datos
+
+Los paquetes deben instalarse previamente en la **consola**, solo si faltan; no se instalan durante la generación del documento
+## Cargar paquetes
+
+```{r}
+library(tidyverse)
+library(lubridate)
+library(survival)
+library(survminer)
+library(gtsummary)
+library(broom)
+library(here)
+library(rio)
+library(ggsurvfit)
+```
+
+# 1 Analizando datos de tiempo a evento
+
+En esta práctica utilizaremos la base de datos `covid_diabetes` para realizar un análisis exploratorio del tiempo hospitalario hasta el fallecimiento en pacientes con COVID-19 y diabetes.
+
+Utilizaremos la variable `duraci_hospita_diaz`, que registra los días de hospitalización, y `desenla_fallecido`, que identifica el fallecimiento del paciente. Asimismo, evaluaremos la asociación con la presencia de diabetes mellitus complicada (`diabetes_mell_complicada`) y la edad (`Edad`).
+
+Debido a que la base registra la duración de hospitalización, pero no dispone de seguimiento completo posterior al alta, los resultados deberán interpretarse considerando las limitaciones de la censura.
+
+En esta sesión abordaremos dos técnicas de análisis de supervivencia:
+
+- **Método de Kaplan-Meier:** para estimar la supervivencia durante el tiempo hospitalario observado y comparar grupos.
+
+- **Regresión de riesgos proporcionales de Cox:** para evaluar la asociación entre las características de los pacientes y el riesgo instantáneo de fallecimiento.
+
+## 1.1 Censura
+
+La censura ocurre cuando no se observa el evento de interés durante el tiempo de seguimiento. Puede presentarse por pérdida de seguimiento, retiro del estudio o porque el evento no ocurrió antes de finalizar la observación. Estos casos pueden corresponder a **censura a la derecha**.
+
+En nuestra base de datos de **COVID-19 y diabetes**, el evento de interés es el fallecimiento (`desenla_fallecido`) y el tiempo observado corresponde a los días de hospitalización (`duraci_hospita_diaz`).
+
+- **Evento (Sí):** pacientes con fallecimiento registrado durante la hospitalización.
+
+- **Posible censura (No):** pacientes sin fallecimiento registrado durante la hospitalización.
+
+**Importante:** los pacientes dados de alta no necesariamente representan censuras independientes, ya que no conocemos su evolución posterior. Por ello, el análisis será exploratorio y sus resultados deberán interpretarse con precaución.
+
+# 2 Estimaciones de supervivencia usando el método de Kaplan-Meier
+
+## 2.1 El dataset para este ejercicio
+
+###Cargando el dataset covid_19_diabetes
+
+Utilizaremos nuestra base de datos de COVID-19 y diabetes.
+
+```{r}
+covid_diabetes <- import(here("data", "covid_19_diabetes.csv"))
+dim(covid_diabetes)
+```
+#### Vistazo al dataset
+
+Primero examinamos las variables que utilizaremos en el análisis de supervivencia.
+
+```{r}
+covid_diabetes |>
+  select(
+    duraci_hospita_diaz,
+    desenla_fallecido,
+    diabetes_mell_complicada
+  ) |>
+  summary()
+```
+
+El dataset `covid_diabetes` contiene 686 observaciones y 85 variables relacionadas con COVID-19 y diabetes.
+
+Para este ejercicio utilizaremos:
+
+- **`duraci_hospita_diaz`:** duración de hospitalización registrada en días.
+- **`desenla_fallecido`:** indica si el paciente falleció (Sí) o no (No).
+- **`diabetes_mell_complicada`:** indica la presencia (Sí) o ausencia (No) de diabetes mellitus complicada.
+- **`pac_fue_hospital`:** identifica si el paciente fue hospitalizado.
+
+### Distribución de los pacientes
+
+Comprobamos las categorías registradas en nuestra base de datos.
+
+```{r}
+ table(covid_diabetes$pac_fue_hospital, useNA = "ifany")
+  table(covid_diabetes$desenla_fallecido, useNA = "ifany")
+  table(covid_diabetes$diabetes_mell_complicada, useNA = "ifany")
+```
+
+De los 686 pacientes, 660 fueron hospitalizados y 26 no fueron hospitalizados. En la base completa se registraron 168 fallecimientos.
+
+Mediante el método de Kaplan-Meier exploraremos el tiempo hospitalario hasta el fallecimiento, comparando a los pacientes según la presencia de diabetes mellitus complicada.
+
+**Nota:** el análisis es exploratorio, ya que el alta hospitalaria puede afectar la interpretación de la censura.
+
+##2.2 El desenlace en el análisis de supervivencia
+Kaplan-Meier estima la probabilidad de supervivencia en diferentes momentos del tiempo.
+
+En nuestra base de datos de COVID-19 y diabetes, utilizaremos la duración de hospitalización (duraci_hospita_diaz) como tiempo observado y el fallecimiento (desenla_fallecido) como evento de interés.
+
+Primero creamos las variables tiempo_d y estado, utilizando los datos registrados de los pacientes hospitalizados.
+
+```{r}
+covid_hospital <- covid_diabetes |>
+  filter(pac_fue_hospital == "Sí") |>
+  mutate(
+    tiempo_d = as.numeric(duraci_hospita_diaz),
+    estado = case_when(
+      desenla_fallecido == "Sí" ~ 1L,
+      desenla_fallecido == "No" ~ 0L,
+      TRUE ~ NA_integer_
+    )
+  ) |>
+  filter(
+    !is.na(tiempo_d),
+    tiempo_d >= 0,
+    !is.na(estado)
+  )
+```
+
+En R, utilizamos la función *Surv()* para crear la variable respuesta, que combina el tiempo observado y el estado del paciente.
+
+```{r}
+Surv(covid_hospital$tiempo_d, covid_hospital$estado)
+```
+
+El resultado muestra el tiempo hospitalario registrado junto con el estado del paciente.
+- Los valores sin el signo *+* corresponden a pacientes en quienes ocurrió el evento de interés, es decir, fallecieron.
+- Los valores con el signo *+* corresponden a pacientes censurados para este análisis, es decir, pacientes sin fallecimiento registrado durante el tiempo observado.
+A continuación, utilizamos la función *survfit()* para estimar la curva global de Kaplan-Meier, sin considerar variables predictoras. Por ello, añadimos *~ 1* a la fórmula.
+
+```{r}
+km <- survfit(
+  Surv(tiempo_d, estado) ~ 1,
+  data = covid_hospital
+)
+```
+
+¿Qué hay dentro del objeto km?
+
+```{r}
+str(km)
+```
+El objeto km contiene la información principal de la estimación de Kaplan-Meier, incluyendo los tiempos observados, el número de pacientes en riesgo, el número de eventos, el número de censuras, las probabilidades de supervivencia estimadas y sus intervalos de confianza.
+
+## 2.3 Gráficos de Kaplan-Meier
+
+La información obtenida mediante el método de Kaplan-Meier puede visualizarse a través de una curva de supervivencia.
+
+En nuestra base de COVID-19 y diabetes, el gráfico representa la estimación de supervivencia durante el tiempo de hospitalización registrado, considerando el fallecimiento como evento de interés.
+
+```{r}
+survfit2(Surv(tiempo_d, estado) ~ 1, data = covid_hospital) |>
+  ggsurvfit() +
+  labs(
+    x = "Días de hospitalización",
+    y = "Probabilidad estimada de supervivencia hospitalaria"
+  ) +
+  add_censor_mark()
+```
+
+La función `add_confidence_interval()` añade los intervalos de confianza al 95 % de las estimaciones de supervivencia. La función `add_risktable()` muestra el número de pacientes en riesgo durante el tiempo observado.
+
+```{r}
+survfit2(Surv(tiempo_d, estado) ~ 1, data = covid_hospital) |>
+  ggsurvfit() +
+  labs(
+    x = "Días de hospitalización",
+    y = "Probabilidad estimada de supervivencia hospitalaria"
+  ) +
+  add_censor_mark() +
+  add_confidence_interval() +
+  add_risktable()
+```
+
+**¿Cómo interpretar?**
+
+En la gráfica de Kaplan-Meier de los pacientes hospitalizados con COVID-19 y diabetes, se representa la probabilidad estimada de permanecer sin fallecimiento durante el tiempo hospitalario registrado.
+
+La curva es escalonada: cada descenso representa uno o más fallecimientos registrados en un determinado momento, mientras que los tramos horizontales corresponden a periodos sin eventos.
+
+Las marcas de censura indican pacientes sin fallecimiento registrado hasta el final de su observación hospitalaria. Estos pacientes dejan de contribuir al número en riesgo después de ese momento.
+
+La banda de confianza al 95 % refleja la incertidumbre de las estimaciones. La tabla de riesgo muestra cuántos pacientes continúan en observación y en riesgo en distintos momentos.
+
+**Limitación:** como la base registra la duración de hospitalización y no un seguimiento completo posterior al alta, las estimaciones son exploratorias y la censura puede no ser independiente.
+
+## 2.4 Estimación de la supervivencia a los 14 días de hospitalización
+
+En el análisis de supervivencia podemos estimar la probabilidad de permanecer sin presentar el evento de interés en un tiempo determinado.
+
+En nuestro estudio evaluaremos la probabilidad estimada de permanecer sin fallecimiento a los 14 días de hospitalización, utilizando la función `survfit()` y el argumento `times`.
+
+Primero verificamos el tiempo máximo observado.
+
+```{r}
+summary(covid_hospital$tiempo_d)
+```
+
+Estimamos la supervivencia a los 14 días de hospitalización.
+
+```{r}
+summary(
+  survfit(Surv(tiempo_d, estado) ~ 1, data = covid_hospital),
+  times = 14,
+  extend = FALSE
+)
+```
+
+**Interpretando los resultados**
+
+Mediante el método de Kaplan-Meier, se estimó que la probabilidad de permanecer sin fallecimiento a los 14 días de hospitalización en los pacientes con COVID-19 y diabetes fue del 60.3 % (IC 95 %: 54.5 %–66.7 %).
+
+Hasta ese momento se registraron 136 eventos de fallecimiento y 105 pacientes permanecían en riesgo al día 14.
+
+Estos resultados corresponden a una estimación exploratoria de supervivencia hospitalaria, considerando que los pacientes sin fallecimiento registrado fueron tratados como censurados y que no se dispone de seguimiento posterior al alta hospitalaria.
+
+```{r}
+survfit2(Surv(tiempo_d, estado) ~ 1, data = covid_hospital) |>
+  ggsurvfit() +
+  labs(
+    x = "Días de hospitalización",
+    y = "Probabilidad estimada de supervivencia hospitalaria"
+  ) +
+  add_confidence_interval() +
+  add_risktable() +
+  add_quantile(x_value = 14, linewidth = 0.7)
+```
+
+## 2.5 Estimación de la mediana del tiempo de supervivencia
+
+Otro dato importante en el análisis de supervivencia es la mediana, que representa el tiempo en el cual la probabilidad estimada de supervivencia alcanza el 50 %.
+
+En nuestra base de COVID-19 y diabetes, estimaremos la mediana del tiempo hospitalario hasta el fallecimiento utilizando el método de Kaplan-Meier.
+
+```{r}
+survfit(Surv(tiempo_d, estado) ~ 1, data = covid_hospital)
+```
+
+**Interpretando los resultados** Mediante el método de Kaplan-Meier, se estimó una mediana de supervivencia hospitalaria de 18 días (IC 95 %: 16–22 días) en los pacientes con COVID-19 y diabetes.
+
+El análisis incluyó 660 pacientes hospitalizados, de los cuales 167 presentaron el evento de fallecimiento.
+
+La mediana indica que la probabilidad estimada de permanecer sin fallecimiento alcanza el 50 % aproximadamente a los 18 días de hospitalización.
+
+Estos resultados deben interpretarse como exploratorios, debido a las limitaciones de seguimiento y al tratamiento de los pacientes dados de alta como censurados.
+
+**Gráfico de la mediana de supervivencia**
+
+```{r}
+survfit2(Surv(tiempo_d, estado) ~ 1, data = covid_hospital) |>
+  ggsurvfit() +
+  labs(
+    x = "Días de hospitalización",
+    y = "Probabilidad estimada de supervivencia hospitalaria"
+  ) +
+  add_confidence_interval() +
+  add_risktable() +
+  add_quantile(y_value = 0.5, linewidth = 0.7)
+```
+
+## 2.6 ¿Cómo reportar los resultados?
+
+Utilizando el paquete `gtsummary`, podemos generar tablas con los resultados del análisis de supervivencia.
+
+En nuestra base de COVID-19 y diabetes reportaremos la supervivencia estimada a los 14 días de hospitalización y la mediana del tiempo de supervivencia.
+
+Primero configuramos el idioma de las tablas.
+
+```{r}
+theme_gtsummary_language(language = "es")
+```
+
+### Supervivencia estimada a los 14 días
+
+```{r}
+survfit(Surv(tiempo_d, estado) ~ 1,
+        data = covid_hospital) |>
+  tbl_survfit(
+    times = 14,
+    label_header = "**Supervivencia a los 14 días (IC 95%)**"
+  )
+```
+
+### Mediana del tiempo de supervivencia
+
+```{r}
+survfit(Surv(tiempo_d, estado) ~ 1,
+        data = covid_hospital) |>
+  tbl_survfit(
+    probs = 0.5,
+    label_header = "**Mediana de supervivencia hospitalaria (IC 95%)**"
+  )
+```
+
+**Interpretando los resultados**
+
+Mediante el método de Kaplan-Meier, la probabilidad estimada de permanecer sin fallecimiento a los 14 días de hospitalización fue del 60.3 % (IC 95 %: 54.5 %–66.7 %).
+
+La mediana estimada de supervivencia hospitalaria fue de 18 días (IC 95 %: 16–22 días).
+
+Estos resultados corresponden a los 660 pacientes hospitalizados incluidos en el análisis y deben interpretarse considerando las limitaciones de la censura y del seguimiento disponible.
+
+## 2.7 Comparando tiempos de supervivencia entre dos grupos
+
+En nuestra base de datos de COVID-19 y diabetes, evaluaremos si el tiempo hospitalario hasta el fallecimiento difiere según la presencia de diabetes mellitus complicada.
+
+Para ello, utilizaremos la prueba de Log-Rank mediante la función `survdiff()`, que permite comparar las curvas de supervivencia entre grupos.
+
+Primero verificamos las categorías y los datos disponibles.
+
+```{r}
+table(covid_hospital$diabetes_mell_complicada, useNA = "ifany")
+```
+
+### Prueba de Log-Rank
+
+```{r}
+survdiff(
+  Surv(tiempo_d, estado) ~ diabetes_mell_complicada,
+  data = covid_hospital
+)
+```
+
+**Interpretando los resultados** Se realizó la prueba de Log-Rank para comparar las curvas de supervivencia hospitalaria entre pacientes con COVID-19 y diabetes, según la presencia de diabetes mellitus complicada.
+
+El análisis incluyó 660 pacientes hospitalizados: 181 sin diabetes mellitus complicada y 479 con diabetes mellitus complicada.
+
+Se obtuvo un estadístico chi-cuadrado de 3.2 y un valor p aproximado de 0.074, superior al nivel de significancia de 0.05.
+
+Por lo tanto, no se encontró evidencia de diferencias estadísticamente significativas entre las curvas de supervivencia de ambos grupos durante el tiempo hospitalario observado.
+
+Estos resultados deben interpretarse como exploratorios debido a las limitaciones del seguimiento y de la censura hospitalaria.
+
+### Gráfico de Kaplan-Meier según diabetes mellitus complicada
+
+El siguiente gráfico permite visualizar las curvas de supervivencia de ambos grupos, sus intervalos de confianza al 95 %, el número de pacientes en riesgo y el valor p de la prueba de Log-Rank.
+
+```{r}
+survfit2(
+  Surv(tiempo_d, estado) ~ diabetes_mell_complicada,
+  data = covid_hospital
+) |>
+  ggsurvfit() +
+  labs(
+    x = "Días de hospitalización",
+    y = "Probabilidad estimada de supervivencia hospitalaria",
+    color = "Diabetes mellitus complicada"
+  ) +
+  add_confidence_interval() +
+  add_risktable() +
+  add_pvalue(caption = "Log-rank {p.value}")
+```
+*Interpretación del gráfico*
+
+Las curvas de Kaplan-Meier muestran diferencias descriptivas en la supervivencia estimada entre los pacientes con y sin diabetes mellitus complicada. Sin embargo, mediante la prueba de Log-Rank no se encontró una diferencia estadísticamente significativa entre ambos grupos (p ≈ 0.074).
+
+Las bandas sombreadas representan los intervalos de confianza al 95 %, mientras que la tabla inferior muestra el número de pacientes en riesgo durante el tiempo hospitalario observado.
+
+# 3 El modelo de regresión de Cox
+
+La prueba de Log-Rank permite comparar las curvas de supervivencia entre grupos, pero no proporciona directamente una medida de asociación como el Hazard Ratio (HR).
+
+Para evaluar la asociación entre las características de los pacientes y el riesgo instantáneo de fallecimiento, utilizaremos el modelo de regresión de riesgos proporcionales de Cox.
+
+En RStudio, este modelo se ajusta mediante la función `coxph()` del paquete `survival`.
+
+## 3.1 El dataset para este ejercicio
+
+Utilizaremos el mismo conjunto de datos `covid_hospital`, preparado anteriormente a partir de nuestra base de COVID-19 y diabetes.
+
+Las variables de interés serán:
+
+- `tiempo_d`: duración de hospitalización en días.
+- `estado`: indicador del fallecimiento registrado (1 = evento; 0 = censura).
+- `diabetes_mell_complicada`: presencia de diabetes mellitus complicada.
+- `Edad`: edad del paciente en años.
+- `enfer_renal`: presencia de enfermedad renal.
+
+### Ajustamos el modelo de regresión de Cox
+
+Primero evaluaremos la asociación entre diabetes mellitus complicada y el riesgo instantáneo de fallecimiento durante el tiempo hospitalario observado.
+
+```{r}
+modelo_cox <- coxph(
+  Surv(tiempo_d, estado) ~ diabetes_mell_complicada,
+  data = covid_hospital
+)
+
+summary(modelo_cox)
+```
+
+## 3.2 Interpretación y reporte
+
+En los resultados del modelo de Cox, el Hazard Ratio (HR) permite expresar la asociación entre la variable predictora y el riesgo instantáneo del evento.
+
+Un HR mayor que 1 indica un mayor riesgo instantáneo estimado del evento respecto al grupo de referencia, mientras que un HR menor que 1 indica un menor riesgo.
+
+Para presentar los resultados utilizaremos la función `tbl_regression()` del paquete `gtsummary`, con el argumento `exponentiate = TRUE`.
+
+```{r}
+modelo_cox |>
+  tbl_regression(
+    exponentiate = TRUE
+  )
+```
+
+**Interpretando los resultados**
+
+Se realizó un modelo de regresión de Cox para evaluar la asociación entre diabetes mellitus complicada y el riesgo instantáneo de fallecimiento durante la hospitalización de pacientes con COVID-19 y diabetes.
+
+Se obtuvo un Hazard Ratio (HR) de 0.74 (IC 95 %: 0.54–1.03), con un valor p de 0.075.
+
+El HR estimado fue menor que 1 en los pacientes con diabetes mellitus complicada respecto a los pacientes sin esta complicación. Sin embargo, la asociación no fue estadísticamente significativa (p > 0.05), y el intervalo de confianza incluyó el valor 1.
+
+Por lo tanto, no se encontró evidencia estadística suficiente para afirmar que existe una asociación entre diabetes mellitus complicada y el riesgo instantáneo de fallecimiento en este análisis exploratorio.
+
+## 3.3 Reporte para múltiples variables
+
+En el análisis de supervivencia también podemos evaluar diferentes variables predictoras.
+
+Mediante la función `tbl_uvregression()` generaremos modelos univariables de Cox y obtendremos el HR no ajustado para cada variable.
+
+En nuestra base utilizaremos diabetes mellitus complicada, edad y enfermedad renal.
+
+```{r}
+tabla_cox <- covid_hospital |>
+  tbl_uvregression(
+    include = c(diabetes_mell_complicada, Edad, enfer_renal),
+    y = Surv(tiempo_d, estado),
+    method = coxph,
+    exponentiate = TRUE,
+    conf.int = TRUE,
+    hide_n = TRUE,
+    add_estimate_to_reference_rows = FALSE,
+    pvalue_fun = ~ style_pvalue(.x, digits = 3),
+    estimate_fun = ~ style_number(.x, digits = 2),
+    label = list(
+      diabetes_mell_complicada ~ "Diabetes mellitus complicada",
+      Edad ~ "Edad (años)",
+      enfer_renal ~ "Enfermedad renal"
+    )
+  ) |>
+  bold_p(t = 0.05) |>
+  modify_header(
+    estimate = "**HR no ajustado**",
+    p.value = "**Valor p**"
+  )
+```
+
+**Imprimimos la tabla**
+
+```{r}
+tabla_cox
+```
+*Interpretando los resultados*
+
+Se realizaron modelos univariables de regresión de Cox para evaluar la asociación entre diabetes mellitus complicada, edad y enfermedad renal con el riesgo instantáneo de fallecimiento.
+
+La edad presentó una asociación estadísticamente significativa (HR = 1.04; IC 95 %: 1.03–1.05; p < 0.001). Por cada año adicional de edad, el riesgo instantáneo estimado de fallecimiento fue aproximadamente un 4 % mayor.
+
+En cambio, la diabetes mellitus complicada (HR = 0.74; p = 0.075) y la enfermedad renal (HR = 1.23; p = 0.230) no presentaron asociaciones estadísticamente significativas.
+
+Estos resultados corresponden a modelos univariables no ajustados y deben interpretarse con precaución debido a las limitaciones de la censura hospitalaria.
+
+### 3.4 Evaluación del supuesto de riesgos proporcionales
+
+El modelo de Cox supone que las razones de riesgos se mantienen aproximadamente constantes durante el tiempo observado.
+
+Para evaluar este supuesto utilizaremos la función `cox.zph()`.
+
+```{r}
+cox.zph(modelo_cox)
+```
+
+*Interpretación de los resultados*
+
+Se evaluó el supuesto de riesgos proporcionales del modelo de Cox mediante la función cox.zph().
+
+Se obtuvo un estadístico chi-cuadrado de 0.207 y un valor p de 0.65, superior al nivel de significancia de 0.05.
+
+Por lo tanto, no se encontró evidencia estadísticamente significativa de incumplimiento del supuesto de riesgos proporcionales para la variable diabetes mellitus complicada.
+
+**Interpretación final**
+
+El análisis de Cox permitió evaluar asociaciones entre las características clínicas de los pacientes y el riesgo instantáneo de fallecimiento durante la hospitalización. La edad mostró una asociación estadísticamente significativa en su modelo univariable, mientras que diabetes mellitus complicada y enfermedad renal no presentaron asociaciones significativas.
+
+Los resultados son exploratorios y no permiten establecer relaciones causales. Además, deben interpretarse considerando que el alta hospitalaria puede constituir un evento competidor y generar censura informativa.
+  

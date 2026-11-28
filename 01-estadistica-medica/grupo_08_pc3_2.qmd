@@ -1,0 +1,485 @@
+---
+title: "grupo_08_pc3_2"
+subtitle: "COVID-19 y diabetes mellitus — Semana 12"
+author:
+  - "1. ASTRID SHANTALLE CAMACHO ALARCON"
+  - "2. ANA DEL ROSARIO ORMEÑO ANTON"
+  - "3. ALEXIA ESTEFANY GOMEZ MARTEL"
+  - "4. MARIA DEL ROSARIO PEREZ QUISPE"
+  - "5. THIAGO ANDRE VILLANUEVA BALVIN"
+format: html
+editor: visual
+---
+
+# **PRÁCTICA CALIFICADA 3 (PC3-2)**
+
+## 1. Configuración inicial
+
+### 1.1. Instalación y carga de paquetes
+
+Para desarrollar el análisis estadístico de la base de datos sobre COVID-19 y diabetes, se utilizarán paquetes especializados de R que permitirán organizar la información, realizar los análisis descriptivos y ejecutar los modelos de regresión logística.
+
+```{r}
+#| label: carga-paquetes
+#| message: false
+#| warning: false
+
+paquetes <- c("tidyverse", "gtsummary", "broom", "car", "performance", "gt")
+
+paquetes_faltantes <- paquetes[
+  !paquetes %in% rownames(installed.packages())
+]
+
+if (length(paquetes_faltantes) > 0) {
+  install.packages(paquetes_faltantes)
+}
+
+library(tidyverse)
+library(gtsummary)
+library(broom)
+library(car)
+library(performance)
+library(gt)
+```
+
+```{r}
+paquetes <- c(
+  "tidyverse",
+  "gtsummary",
+  "broom",
+  "broom.helpers",
+  "car",
+  "performance",
+  "gt"
+)
+```
+
+### 1.2. Selección de variables para el modelo multivariado
+
+La selección de variables permite identificar qué predictores se incluirán en un modelo estadístico ajustado, considerando su relevancia y evitando incorporar variables innecesarias o redundantes.
+
+En nuestra base de datos sobre COVID-19 y diabetes, buscamos evaluar la asociación entre las características clínicas de los pacientes y el fallecimiento (`desenla_fallecido`).
+
+Entre las variables candidatas se consideran:
+
+- `Edad`: edad del paciente en años.
+
+- `diabetes_mell_complicada`: presencia de diabetes mellitus complicada.
+
+- `enfer_renal`: presencia de enfermedad renal.
+
+Para seleccionar las variables que formarán parte del modelo multivariado, se considerarán dos enfoques principales.
+
+#### 1.2.1. Selección automática
+
+La selección automática utiliza procedimientos estadísticos para identificar las variables que pueden formar parte del modelo final.
+
+Entre los principales métodos se encuentran:
+
+1.  **Backward elimination:** comienza con todas las variables candidatas y elimina progresivamente aquellas que no cumplen el criterio establecido.
+
+2.  **Forward selection:** comienza con un modelo sin predictores y los incorpora progresivamente.
+
+3.  **Stepwise selection:** combina la incorporación y eliminación de variables durante el proceso de selección.
+
+Estos procedimientos pueden utilizar el AIC (Criterio de Información de Akaike), que permite comparar modelos considerando su ajuste y complejidad. Entre modelos comparables, un AIC menor indica un mejor equilibrio entre ambos aspectos.
+
+En nuestro análisis, estos métodos podrían utilizarse para la inclusión de edad, diabetes mellitus complicada y enfermedad renal en el modelo ajustado.
+
+***Evaluación de la multicolinealidad***
+
+La multicolinealidad ocurre cuando dos o más variables predictoras presentan una relación elevada entre sí, lo que puede afectar la estabilidad de las estimaciones del modelo.
+
+Por ello, se debe evitar incluir simultáneamente variables que contengan información redundante, como `Edad` y `Puntuación_edad`, sin justificar previamente su utilización.
+
+Para evaluar la multicolinealidad se utilizará el Factor de Inflación de la Varianza (VIF), cuyos valores se interpretan de la siguiente manera:
+
+- VIF = 1: ausencia de inflación por multicolinealidad.
+
+- VIF entre 1 y 5: posible aumento moderado de la varianza.
+
+- VIF mayor que 5 o 10: posible multicolinealidad importante que requiere evaluación.
+
+#### 1.2.2. Selección intencionada de variables
+
+La selección intencionada combina criterios estadísticos y conocimientos clínicos para determinar qué variables deben incluirse en el modelo multivariado.
+
+En nuestro análisis se considerarán los siguientes pasos:
+
+***1. Evaluación univariada de variables***
+
+Primero, se evaluará individualmente la asociación de cada predictor con el fallecimiento. Podrán considerarse para el modelo inicial las variables con valores p menores que 0.20, como criterio exploratorio de selección, así como aquellas que presenten relevancia clínica.
+
+***2. Comparación de modelos multivariados***
+
+Las variables seleccionadas se incorporarán inicialmente a un modelo ajustado. Posteriormente, se evaluará la conveniencia de mantener o retirar determinadas variables mediante la comparación de criterios estadísticos como el AIC o las pruebas de razón de verosimilitud, cuando corresponda.
+
+***3. Evaluación de interacciones***
+
+Finalmente, se podrá explorar si la asociación entre una variable predictora y el fallecimiento cambia según otra característica del paciente. Por ejemplo, se evaluará una posible interacción entre la edad y la presencia de diabetes mellitus complicada, siempre que los datos permitan estimarla adecuadamente.
+
+La selección final de variables considerará tanto los resultados estadísticos como su relevancia clínica, evitando establecer conclusiones causales a partir de asociaciones observacionales.
+
+## 2. Importación, limpieza y análisis de datos
+
+En esta sección se realizará la importación, exploración y preparación de la base de datos sobre COVID-19 y diabetes mellitus. Posteriormente, se desarrollará un análisis univariado para evaluar individualmente la asociación entre las variables predictoras seleccionadas y el fallecimiento de los pacientes.
+
+El análisis se realizará mediante el programa RStudio, utilizando herramientas de estadística descriptiva y modelos de regresión logística binaria.
+
+### 2.1. Importación y preparación de la base de datos
+
+#### 2.1.1. Importación de datos
+
+Se utilizó una base de datos sobre pacientes con COVID-19 y diabetes mellitus, almacenada en formato CSV. Esta contiene 686 observaciones y 85 variables relacionadas con características clínicas y demográficas de los pacientes.
+
+Para su procesamiento, se importó la base de datos al entorno de R mediante la función `read_csv()`, perteneciente al paquete `readr`, incluido en `tidyverse`.
+
+```{r}
+covid <- read_csv(file.choose())
+```
+
+```{r}
+View(covid)
+```
+
+#### 2.1.2. Selección de variables
+
+De las 85 variables disponibles en la base de datos, se seleccionaron cuatro variables de interés para el presente análisis. La variable dependiente fue el fallecimiento (`desenla_fallecido`), mientras que las variables independientes fueron la edad (`Edad`), la diabetes mellitus complicada (`diabetes_mell_complicada`) y la enfermedad renal (`enfer_renal`).
+
+Esta selección responde al objetivo de evaluar la asociación de estas características clínicas con el fallecimiento de los pacientes.
+
+```{r}
+covid_variables <- select(
+  covid,
+  desenla_fallecido,
+  Edad,
+  diabetes_mell_complicada,
+  enfer_renal
+)
+```
+
+#### 2.1.3. Exploración inicial y datos faltantes
+
+Antes de realizar los análisis estadísticos, se exploraron las características de las variables seleccionadas y se evaluó la presencia de valores faltantes. Este procedimiento permite identificar posibles problemas en la calidad de los datos que podrían afectar la estimación de los modelos estadísticos.
+
+```{r}
+summary(covid_variables)
+
+colSums(is.na(covid_variables))
+```
+
+La evaluación de los datos mostró que las cuatro variables seleccionadas no presentaron valores faltantes, por lo que no fue necesario excluir observaciones por este motivo.
+
+En cuanto a la edad, se identificó un valor mínimo de 19 años, un máximo de 103 años y una media de 64,47 años, con una mediana de 66,5 años.
+
+#### 2.1.4. Conversión de variables categóricas
+
+Para facilitar el análisis mediante regresión logística binaria, las variables fallecimiento, diabetes mellitus complicada y enfermedad renal se codificaron como factores categóricos, estableciendo las categorías «No» y «Sí».
+
+La categoría «No» se consideró como referencia para la interpretación de las asociaciones estadísticas. La edad se mantuvo como una variable cuantitativa continua, expresada en años.
+
+```{r}
+covid_variables$desenla_fallecido <- factor(
+  covid_variables$desenla_fallecido,
+  levels = c("No", "Sí")
+)
+
+covid_variables$diabetes_mell_complicada <- factor(
+  covid_variables$diabetes_mell_complicada,
+  levels = c("No", "Sí")
+)
+
+covid_variables$enfer_renal <- factor(
+  covid_variables$enfer_renal,
+  levels = c("No", "Sí")
+)
+```
+
+```{r}
+table(covid$desenla_fallecido, useNA = "ifany")
+table(covid$diabetes_mell_complicada, useNA = "ifany")
+table(covid$enfer_renal, useNA = "ifany")
+```
+
+```{r}
+str(covid_variables)
+
+colSums(is.na(covid_variables))
+
+table(covid_variables$desenla_fallecido, useNA = "ifany")
+table(covid_variables$diabetes_mell_complicada, useNA = "ifany")
+table(covid_variables$enfer_renal, useNA = "ifany")
+```
+
+### 2.2. Análisis univariado
+
+#### 2.2.1. Regresión logística univariada
+
+Se realizó un análisis de regresión logística binaria univariada con el propósito de evaluar la asociación individual entre cada variable predictora y el fallecimiento de los pacientes con COVID-19.
+
+Se consideró como variable dependiente el fallecimiento (`desenla_fallecido`) y como predictores la edad, la diabetes mellitus complicada y la enfermedad renal.
+
+Los resultados se expresarán mediante Odds Ratios (OR), intervalos de confianza del 95 % y valores p. Un OR mayor que 1 indicará mayores odds de fallecimiento, mientras que un OR menor que 1 indicará menores odds, en comparación con la categoría de referencia o por cada año adicional de edad, según corresponda.
+
+#### 2.2.2. Construcción de los modelos univariados
+
+```{r}
+modelo_edad <- glm(
+  desenla_fallecido ~ Edad,
+  data = covid_variables,
+  family = binomial
+)
+
+modelo_diabetes <- glm(
+  desenla_fallecido ~ diabetes_mell_complicada,
+  data = covid_variables,
+  family = binomial
+)
+
+modelo_renal <- glm(
+  desenla_fallecido ~ enfer_renal,
+  data = covid_variables,
+  family = binomial
+)
+```
+
+```{r}
+table(covid_variables$desenla_fallecido, useNA = "ifany")
+
+class(covid_variables$desenla_fallecido)
+
+levels(covid_variables$desenla_fallecido)
+```
+
+```{r}
+summary(modelo_edad)
+summary(modelo_diabetes)
+summary(modelo_renal)
+```
+
+#### 2.2.3. Obtención de Odds Ratios e intervalos de confianza
+
+Con la finalidad de facilitar la interpretación de las asociaciones, los coeficientes de los modelos de regresión logística univariada se transformaron a Odds Ratios (OR). Asimismo, se estimaron intervalos de confianza del 95 % y valores p para evaluar la magnitud, precisión y evidencia estadística de las asociaciones entre los predictores y el fallecimiento.
+
+Los resultados se presentarán mediante una tabla elaborada con el paquete gtsummary, que permite resumir de manera organizada los modelos estadísticos.
+
+```{r}
+library(gtsummary)
+library(dplyr)
+```
+
+```{r}
+tabla_univariada <- tbl_uvregression(
+  data = covid_variables,
+  method = glm,
+  y = desenla_fallecido,
+  include = c(
+    Edad,
+    diabetes_mell_complicada,
+    enfer_renal
+  ),
+  method.args = list(family = binomial),
+  exponentiate = TRUE
+)
+
+tabla_univariada
+```
+
+#### 2.2.4. Interpretación de los resultados univariados
+
+El análisis de regresión logística univariada permitió evaluar la asociación individual entre la edad, la diabetes mellitus complicada y la enfermedad renal con el fallecimiento de los pacientes con COVID-19.
+
+La edad presentó una asociación estadísticamente significativa con el fallecimiento (OR = 1,05; IC 95 %: 1,04–1,07; p \< 0,001). Esto indica que, por cada año adicional de edad, las odds de fallecimiento aumentaron aproximadamente un 5 %.
+
+Por otro lado, la diabetes mellitus complicada presentó un OR de 0,79 (IC 95 %: 0,54–1,16; p \< 0,20), sin evidenciar una asociación estadísticamente significativa con el fallecimiento.
+
+En cuanto a la enfermedad renal, se obtuvo un OR de 1,41 (IC 95 %: 0,97–2,06; p = 0,073), lo que sugiere una tendencia hacia mayores odds de fallecimiento, aunque sin alcanzar significación estadística al nivel de 0,05.
+
+En conjunto, la edad fue el único predictor que mostró una asociación estadísticamente significativa en el análisis univariado. No obstante, considerando el criterio exploratorio de selección de p \< 0,20 y la relevancia clínica, la enfermedad renal puede considerarse candidata para el análisis multivariado. La diabetes mellitus complicada también puede mantenerse como variable candidata por su relevancia clínica, aunque su valor p mostrado fue de 0,200.
+
+Estos resultados corresponden a asociaciones no ajustadas y no permiten establecer relaciones causales.
+
+### 2.3. Construcción del modelo de regresión logística multivariada
+
+Con el propósito de evaluar la asociación ajustada entre las variables predictoras y el fallecimiento de los pacientes con COVID-19, se construirá un modelo de regresión logística binaria multivariada.
+
+Se incluirán inicialmente las variables edad, diabetes mellitus complicada y enfermedad renal, considerando tanto los resultados del análisis univariado como su relevancia clínica.
+
+Este modelo permitirá estimar los Odds Ratios ajustados (ORa), controlando estadísticamente por las demás variables incluidas en el análisis.
+
+```{r}
+modelo_completo <- glm(
+  desenla_fallecido ~ Edad +
+    diabetes_mell_complicada +
+    enfer_renal,
+  data = covid_variables,
+  family = binomial
+)
+
+summary(modelo_completo)
+```
+
+#### 2.3.1. Interpretación del modelo multivariado
+
+El modelo de regresión logística multivariada incluyó simultáneamente la edad, la diabetes mellitus complicada y la enfermedad renal, con el propósito de evaluar sus asociaciones ajustadas con el fallecimiento de los pacientes con COVID-19.
+
+La edad presentó una asociación estadísticamente significativa con el fallecimiento (ORa ≈ 1,053; p \< 0,001). Esto indica que, por cada año adicional de edad, las odds de fallecimiento aumentaron aproximadamente un 5,3 %, manteniendo constantes las demás variables del modelo.
+
+La diabetes mellitus complicada presentó un OR ajustado aproximado de 0,783 (p = 0,2314), sin evidenciar una asociación estadísticamente significativa con el fallecimiento.
+
+Por su parte, la enfermedad renal presentó un OR ajustado aproximado de 1,463 (p = 0,0569), lo que indica mayores odds estimadas de fallecimiento en los pacientes con esta condición. Sin embargo, esta asociación no alcanzó significación estadística al nivel de 0,05.
+
+El modelo completo presentó un AIC de 701,16. Este valor se utilizará posteriormente para comparar modelos alternativos, considerando su ajuste y complejidad.
+
+Los resultados corresponden a asociaciones ajustadas y no permiten establecer relaciones causales.
+
+### 2.4. Comparación de modelos mediante AIC
+
+Con el objetivo de identificar un modelo que presente un equilibrio adecuado entre ajuste estadístico y complejidad, se compararán diferentes modelos de regresión logística mediante el Criterio de Información de Akaike (AIC).
+
+El AIC permite comparar modelos ajustados sobre el mismo conjunto de observaciones y con la misma variable dependiente. Entre los modelos evaluados, se preferirá aquel que presente el menor valor de AIC, considerando también la relevancia clínica de las variables incluidas.
+
+```{r}
+modelo_edad_renal <- glm(
+  desenla_fallecido ~ Edad + enfer_renal,
+  data = covid_variables,
+  family = binomial
+)
+
+modelo_edad_diabetes <- glm(
+  desenla_fallecido ~ Edad + diabetes_mell_complicada,
+  data = covid_variables,
+  family = binomial
+)
+
+AIC(
+  modelo_edad,
+  modelo_edad_renal,
+  modelo_edad_diabetes,
+  modelo_completo
+)
+```
+
+#### 2.4.1. Interpretación de la comparación de modelos
+
+La comparación mediante el Criterio de Información de Akaike (AIC) permitió evaluar cuatro modelos de regresión logística con diferentes combinaciones de variables predictoras.
+
+El modelo que incluyó edad y enfermedad renal presentó el menor AIC (700,5779), seguido del modelo completo con edad, diabetes mellitus complicada y enfermedad renal (701,1620). Por otro lado, el modelo que incluyó únicamente edad obtuvo un AIC de 702,1270, mientras que el modelo de edad y diabetes mellitus complicada presentó un AIC de 702,8708.
+
+Estos resultados indican que el modelo conformado por edad y enfermedad renal presenta el mejor equilibrio entre ajuste y complejidad entre los modelos evaluados. Sin embargo, la diferencia de AIC respecto al modelo completo fue pequeña (ΔAIC ≈ 0,58), por lo que ambos modelos presentan un respaldo similar según este criterio.
+
+La selección definitiva del modelo deberá considerar también la relevancia clínica de las variables y la evaluación de otros aspectos estadísticos.
+
+### 2.5. Evaluación de la multicolinealidad
+
+Con el objetivo de identificar posibles relaciones lineales elevadas entre las variables predictoras, se evaluó la multicolinealidad del modelo de regresión logística multivariada mediante el Factor de Inflación de la Varianza (VIF).
+
+El VIF permite determinar cuánto se incrementa la varianza de los coeficientes estimados debido a la relación entre las variables independientes. Valores cercanos a 1 indican baja multicolinealidad, mientras que valores elevados pueden sugerir problemas de redundancia entre los predictores.
+
+Para esta evaluación se utilizó el paquete car de R.
+
+```{r}
+vif(modelo_completo)
+```
+
+#### 2.5.1. Interpretación de los resultados de multicolinealidad
+
+La evaluación de multicolinealidad mediante el Factor de Inflación de la Varianza (VIF) mostró valores de 1,0090 para la edad, 1,0018 para la diabetes mellitus complicada y 1,0027 para la enfermedad renal.
+
+Todos los valores fueron cercanos a 1 y se encontraron por debajo de los puntos de referencia habitualmente utilizados para identificar multicolinealidad importante.
+
+Estos resultados indican que no se identificaron problemas relevantes de multicolinealidad entre los predictores incluidos en el modelo multivariado. En consecuencia, no se requiere excluir variables por este criterio, aunque su permanencia en el modelo final deberá considerar también los resultados estadísticos y su relevancia clínica.
+
+### 2.6. Selección del modelo final
+
+La selección del modelo final se realizó considerando la comparación de los valores del Criterio de Información de Akaike (AIC), la evaluación de multicolinealidad y la relevancia clínica de las variables predictoras.
+
+Entre los cuatro modelos evaluados, el modelo que incluyó edad y enfermedad renal presentó el menor AIC (700,5779), seguido del modelo completo (701,1620). La diferencia entre ambos fue de aproximadamente 0,58 puntos, lo que indica que presentan un respaldo similar según este criterio.
+
+Para el presente análisis, se seleccionó el modelo compuesto por edad y enfermedad renal como modelo final por presentar el menor AIC entre los candidatos evaluados. No obstante, se reconoce que el modelo completo constituye una alternativa clínicamente relevante y con un ajuste comparable.
+
+```{r}
+tabla_modelo_final <- tbl_regression(
+  modelo_edad_renal,
+  exponentiate = TRUE
+)
+
+tabla_modelo_final
+```
+
+#### 2.6.1. Interpretación del modelo final
+
+El modelo final de regresión logística binaria incluyó la edad y la enfermedad renal como variables predictoras del fallecimiento en pacientes con COVID-19.
+
+La edad presentó una asociación estadísticamente significativa con el fallecimiento (OR ajustado = 1,05; IC 95 %: 1,04–1,07; p \< 0,001). Esto indica que, por cada año adicional de edad, las odds de fallecimiento aumentaron aproximadamente un 5 %, manteniendo constante la presencia de enfermedad renal.
+
+En cuanto a la enfermedad renal, se obtuvo un OR ajustado de 1,45 (IC 95 %: 0,99–2,16; p = 0,062). Este resultado indica que los pacientes con enfermedad renal presentaron unas odds estimadas de fallecimiento un 45 % mayores que aquellos sin enfermedad renal, manteniendo constante la edad.
+
+Sin embargo, esta asociación no alcanzó significación estadística al nivel de 0,05, debido a que el intervalo de confianza incluyó el valor 1 y el valor p fue superior a 0,05.
+
+En conjunto, la edad fue el único predictor que mostró una asociación estadísticamente significativa con el fallecimiento en el modelo final.
+
+### 2.7. Evaluación del modelo final
+
+Con el propósito de complementar la selección del modelo final, se evaluaron indicadores de ajuste y desempeño del modelo de regresión logística binaria.
+
+Esta evaluación permite identificar posibles problemas en el ajuste del modelo y aportar información adicional sobre su comportamiento estadístico. Para ello, se utilizarán funciones del paquete performance de R.
+
+```{r}
+performance::model_performance(modelo_edad_renal)
+```
+
+#### 2.7.1. Interpretación del desempeño del modelo
+
+La evaluación del modelo final, compuesto por edad y enfermedad renal, mostró un AIC de 700,6 y un BIC de 714,2. Estos indicadores permiten valorar el ajuste del modelo considerando su complejidad.
+
+Asimismo, se obtuvo un R² de Tjur de 0,098, lo que indica una separación promedio limitada entre las probabilidades estimadas de fallecimiento de los pacientes que presentaron el evento y aquellos que no lo presentaron.
+
+Por otro lado, el modelo presentó un RMSE de 0,408 y un Log Loss de 0,506, indicadores que resumen el error de las probabilidades predichas.
+
+En conjunto, los resultados permiten describir el desempeño estadístico del modelo seleccionado. Sin embargo, se requiere una evaluación adicional de discriminación, calibración y validación para determinar su utilidad predictiva en otros pacientes.
+
+## 3. Tablas de resultados e interpretación
+
+Con el propósito de presentar de manera organizada los resultados del análisis estadístico, se elaboró una tabla comparativa que integra las estimaciones obtenidas mediante regresión logística univariada y multivariada.
+
+### 3.1. Comparación de resultados univariados y ajustados
+
+Se utilizó la función tbl_merge() del paquete gtsummary para presentar conjuntamente los Odds Ratios (OR), intervalos de confianza del 95 % y valores p de los modelos univariados y del modelo multivariado seleccionado.
+
+Esta comparación permitirá observar las diferencias entre las asociaciones no ajustadas y ajustadas por las variables incluidas en el modelo final.
+
+```{r}
+tabla_ajustada <- tbl_regression(
+  modelo_edad_renal,
+  exponentiate = TRUE
+)
+```
+
+```{r}
+tabla_comparativa <- tbl_merge(
+  tbls = list(
+    tabla_univariada,
+    tabla_ajustada
+  ),
+  tab_spanner = c(
+    "**Análisis univariado**",
+    "**Análisis multivariado**"
+  )
+) |>
+  modify_header(
+    label ~ "**Variable**"
+  )
+
+tabla_comparativa
+```
+
+#### 3.1.1. Interpretación comparativa de los resultados
+
+La comparación entre los modelos de regresión logística univariada y multivariada permitió evaluar las asociaciones de las variables predictoras con el fallecimiento de los pacientes con COVID-19.
+
+La edad presentó una asociación estadísticamente significativa en ambos análisis, con un OR aproximado de 1,05 (p \< 0,001). Esto indica que, por cada año adicional de edad, las odds de fallecimiento aumentaron aproximadamente un 5 %, incluso después del ajuste por enfermedad renal.
+
+La diabetes mellitus complicada presentó un OR de 0,79 (IC 95 %: 0,54–1,16; p = 0,200) en el análisis univariado. Esta variable no fue incluida en el modelo final seleccionado mediante AIC, por lo que no se presenta una estimación ajustada en la tabla comparativa.
+
+La enfermedad renal presentó un OR de 1,41 (IC 95 %: 0,97–2,06; p = 0,073) en el análisis univariado. Posteriormente, en el modelo multivariado ajustado por edad, se obtuvo un OR de 1,45 (IC 95 %: 0,99–2,16; p = 0,062). Aunque la magnitud de la asociación estimada aumentó ligeramente después del ajuste, esta no alcanzó significación estadística al nivel de 0,05. Por tanto, los resultados sugieren una posible asociación positiva entre enfermedad renal y fallecimiento, pero la evidencia estadística disponible no permite establecerla con suficiente precisión.

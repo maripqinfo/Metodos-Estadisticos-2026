@@ -1,0 +1,478 @@
+---
+title: "grupo_08_pc2_1_covid_19_diabetes"
+author:
+  1) ASTRID SHANTALLE CAMACHO ALARCON
+  2) ANA DEL ROSARIO ORMEÑO ANTON
+  3) ALEXIA ESTEFANY GOMEZ MARTEL
+  4) MARIA DEL ROSARIO PEREZ QUISPE
+  5) THIAGO ANDRE VILLANUEVA BALVIN
+format: html
+editor: visual
+---
+
+## **PRÁCTICA CALIFICADA 2 (PC2-1)**
+
+## **1. Introducción y Fundamentos Teóricos**
+
+La estadística descriptiva constituye una etapa fundamental en el análisis de datos, ya que permite organizar, resumir y representar las principales características de un conjunto de observaciones. En el área de las ciencias de la salud, el análisis descriptivo permite conocer las características de los pacientes y explorar el comportamiento de las variables antes de realizar análisis estadísticos posteriores.
+
+En la presente práctica se realizará la visualización descriptiva de un conjunto de datos correspondiente a pacientes con COVID-19, considerando variables relacionadas con características demográficas, clínicas, presencia de diabetes y desenlace de los pacientes. Para ello, se empleará el lenguaje de programación R mediante el entorno RStudio y diferentes funciones destinadas a la manipulación, exploración y representación gráfica de los datos.
+
+Las variables categóricas pueden representarse mediante gráficos de barras, los cuales permiten visualizar la frecuencia y proporción de las diferentes categorías. Por otro lado, las variables numéricas pueden representarse mediante histogramas y diagramas de caja, que permiten explorar su distribución, dispersión y posibles valores extremos.
+
+Asimismo, la relación entre dos variables categóricas puede analizarse mediante gráficos de barras agrupadas y gráficos de proporciones. La relación entre una variable numérica y una variable categórica puede explorarse mediante gráficos de barras con medidas de resumen, diagramas de caja e histogramas agrupados. Finalmente, la relación entre dos variables numéricas puede visualizarse mediante gráficos de dispersión, los cuales permiten observar el comportamiento conjunto de ambas variables.
+
+Para la elaboración de las visualizaciones se utilizarán principalmente las funciones del paquete `ggplot2`, junto con otros paquetes complementarios de R que facilitan la manipulación y representación de la información.
+
+## **2. Configuración de paquetes e importación del Dataset**
+
+## 2.1. Paquetes para visualizar datos
+
+Para realizar la exploración, manipulación y visualización de los datos se utilizarán diferentes paquetes de R. Estas herramientas permiten importar la base de datos, transformar las variables y generar diferentes representaciones gráficas de acuerdo con las características de los datos.
+
+```{r}
+library(tidyverse)
+library(rio)
+library(here)
+library(gridExtra) ## Para múltiples gráficos en una sola página
+library(GGally) ## Para gráficos de correlación
+library(forcats)
+```
+
+## 2.2. Cargando los datos
+
+El conjunto de datos contiene información de pacientes con COVID-19 e incluye variables demográficas, clínicas, relacionadas con la presencia de diabetes y con el desenlace de los pacientes. La base de datos será importada mediante la función ``` import(``) ``` del paquete `rio`.
+
+```{r}
+data_covid_0 <- import(here("data", "covid_19_diabetes.csv"))
+```
+
+## 2.3. Examinamos los datos
+
+La función `str()` permite observar la estructura de los datos. Esta función permite identificar las observaciones, las variables y el tipo de dato correspondiente a cada variable de la base de datos.
+
+```{r}
+str(data_covid_0)
+```
+
+## 2.4. Conversión de caracteres a factor (categóricos) usando la función `mutate_if()`
+
+Las variables categóricas pueden ser importadas como caracteres al momento de cargar la base de datos. Para trabajar adecuadamente con este tipo de variables en R, se transformarán las variables de tipo carácter a factores mediante la función `mutate_if()`. Los factores corresponden al tipo de dato utilizado en R para trabajar con variables categóricas.
+
+```{r}
+data_covid <- data_covid_0 |> 
+  mutate_if(is.character, as.factor)
+
+str(data_covid)
+```
+
+## 2.5. Visualizando datos: el molde
+
+Para realizar visualizaciones con el paquete `ggplot2`, debemos reemplazar los elementos indicados en el molde por las variables correspondientes de nuestra base de datos. Esta estructura constituye el modelo fundamental para crear diferentes tipos de gráficos y representar las características de los pacientes con COVID-19.
+
+`<midata> |> ggplot(aes(x = <var1>, y = <var2>)) + geom_<xxxx>()`
+
+- `<midata>`: corresponde al nombre del dataset que se utilizará.
+
+- `|>`: es el operador pipe, que conecta los datos con la función `ggplot`.
+
+- `+`: permite conectar diferentes declaraciones dentro de `ggplot`.
+
+- `<var>`: corresponde a la variable cuyos datos serán utilizados para crear el gráfico.
+
+- `geom_<xxxx>`: indica la función que permite crear el tipo de gráfico. Por ejemplo, `geom_bar()` permite crear gráficos de barras.
+
+## **3. Visualizando distribución de datos**
+
+La visualización de los datos permite explorar gráficamente las principales características de las variables presentes en la base de datos de pacientes con COVID-19 y diabetes. Mediante diferentes tipos de gráficos se analizarán las frecuencias de las variables categóricas, la distribución de las variables numéricas y la relación entre diferentes tipos de variables.
+
+## 3.1. Visualizando datos categóricos
+
+Los gráficos de barras son adecuados para representar variables categóricas, ya que permiten visualizar la frecuencia y proporción de cada categoría. En este caso, se utilizará la variable `desenla_fallecido`, que permite describir el desenlace de los pacientes incluidos en la base de datos.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = desenla_fallecido)) +
+  geom_bar()
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = fct_infreq(desenla_fallecido))) +
+  geom_bar()
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = fct_infreq(desenla_fallecido))) +
+  geom_bar() +
+  labs(
+    x = "Desenlace del paciente",
+    y = "Frecuencia",
+    title = "Distribución del desenlace de los pacientes"
+  )
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = fct_infreq(desenla_fallecido))) +
+  geom_bar(aes(y = after_stat(count / sum(count)))) +
+  labs(
+    x = "Desenlace del paciente",
+    y = "Proporción",
+    title = "Proporción de pacientes según desenlace"
+  )
+```
+
+**Interpretación:** La distribución del desenlace permite identificar la frecuencia y proporción de pacientes que fallecieron y de aquellos que no presentaron este desenlace. La representación mediante proporciones facilita la comparación entre ambas categorías.
+
+## 3.2. Visualizando datos numéricos
+
+Las variables numéricas pueden representarse mediante histogramas, los cuales permiten observar la distribución de los valores y su concentración dentro de determinados intervalos. En este caso, se utilizará inicialmente la variable `Saturación_O2` .
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram()
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram(aes(y = after_stat(density)))
+```
+
+```{r}
+p1 <- data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram()
+
+p2 <- data_covid |>  
+  ggplot(aes(x = Temperatura)) +
+  geom_histogram()
+
+p3 <- data_covid |>  
+  ggplot(aes(x = Glucosa)) +
+  geom_histogram()
+
+grid.arrange(p1, p2, p3, ncol = 3)
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram(bins = 10)
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram(bins = 10, fill = "steelblue", color = "black") +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Frecuencia",
+    title = "Distribución de la saturación de oxígeno"
+  )
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2, fill = desenla_fallecido)) +
+  geom_histogram(bins = 10) +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Frecuencia",
+    fill = "Desenlace",
+    title = "Saturación de oxígeno según desenlace"
+  )
+```
+
+**Interpretación:** El histograma permite observar cómo se distribuyen los valores de saturación de oxígeno en los pacientes y si existe concentración de observaciones en determinados intervalos.
+
+```{r}
+data_covid |>  
+  ggplot(aes(y = Saturación_O2)) +
+  geom_boxplot() +
+  labs(
+    y = "Saturación de oxígeno",
+    title = "Distribución de la saturación de oxígeno"
+  )
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = desenla_fallecido, y = Saturación_O2)) +
+  geom_boxplot() +
+  labs(
+    x = "Desenlace del paciente",
+    y = "Saturación de oxígeno",
+    title = "Saturación de oxígeno según desenlace"
+  )
+```
+
+El diagrama de caja permite complementar la información obtenida mediante el histograma, mostrando la distribución central de los datos, su dispersión y posibles valores extremos.
+
+## 3.3. Variables categóricas versus categóricas
+
+La relación entre dos variables categóricas puede representarse mediante gráficos de barras agrupadas y gráficos de proporciones. Estas visualizaciones permiten comparar la distribución de una variable categórica entre las categorías de otra variable. En este caso, se analizará la relación entre `diabetes_mell_complicada` y `desenla_fallecido`.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = diabetes_mell_complicada, fill = desenla_fallecido)) +
+  geom_bar(position = "dodge") +
+  labs(
+    x = "Diabetes mellitus complicada",
+    y = "Frecuencia",
+    fill = "Desenlace",
+    title = "Desenlace según presencia de diabetes mellitus complicada"
+  )
+```
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = diabetes_mell_complicada, fill = desenla_fallecido)) +
+  geom_bar(position = "fill") +
+  labs(
+    x = "Diabetes mellitus complicada",
+    y = "Proporción",
+    fill = "Desenlace",
+    title = "Proporción del desenlace según diabetes mellitus complicada"
+  )
+```
+
+```{r}
+tabla_desenlace <- table(
+  data_covid$diabetes_mell_complicada,
+  data_covid$desenla_fallecido
+)
+
+prop.table(tabla_desenlace, margin = 1)
+```
+
+```{r}
+tabla_desenlace <- as.data.frame(prop.table(tabla_desenlace, margin = 1))
+
+ggplot(tabla_desenlace,
+       aes(x = Var1, y = Freq, fill = Var2)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  labs(
+    x = "Diabetes mellitus complicada",
+    y = "Proporción",
+    fill = "Desenlace",
+    title = "Proporción del desenlace según diabetes mellitus complicada"
+  )
+```
+
+**Interpretación:** Las representaciones obtenidas permiten comparar el desenlace de los pacientes según la presencia o ausencia de diabetes mellitus complicada. El gráfico de proporciones facilita la comparación de la distribución del desenlace dentro de cada categoría de diabetes mellitus complicada.
+
+## 3.4. Variables continuas versus categóricas
+
+La relación entre una variable continua y una variable categórica permite comparar el comportamiento de una variable numérica entre diferentes grupos. En este caso, se analizará la distribución de `Saturación_O2` según `desenla_fallecido`. Para ello, se utilizarán medidas descriptivas, un gráfico de barras con promedio y desviación estándar, un diagrama de caja y histogramas separados por grupo.
+
+```{r}
+resumen_saturacion <- data_covid |> 
+  group_by(desenla_fallecido) |> 
+  summarise(
+    n = n(),
+    promedio = mean(Saturación_O2, na.rm = TRUE),
+    de = sd(Saturación_O2, na.rm = TRUE)
+  )
+
+resumen_saturacion
+```
+
+**Interpretación de los resultados descriptivos:** La tabla permite comparar el número de pacientes, el promedio de saturación de oxígeno y la desviación estándar entre los grupos definidos por el desenlace.
+
+```{r}
+ggplot(resumen_saturacion, aes(x = desenla_fallecido, y = promedio)) +
+  geom_col() +
+  geom_errorbar(
+    aes(ymin = promedio - de, ymax = promedio + de),
+    width = 0.2
+  ) +
+  labs(
+    x = "Desenlace del paciente",
+    y = "Saturación de oxígeno promedio",
+    title = "Saturación de oxígeno promedio según desenlace"
+  )
+```
+
+**Interpretación del gráfico:** El gráfico permite comparar visualmente el promedio de saturación de oxígeno entre los grupos de desenlace. Las barras de error representan la desviación estándar de cada grupo.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = desenla_fallecido, y = Saturación_O2)) +
+  geom_boxplot() +
+  labs(
+    x = "Desenlace del paciente",
+    y = "Saturación de oxígeno",
+    title = "Distribución de la saturación de oxígeno según desenlace"
+  )
+```
+
+**Interpretación:** El diagrama de caja permite observar la distribución de la saturación de oxígeno dentro de cada grupo, incluyendo la mediana, la dispersión de los datos y posibles valores extremos.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2)) +
+  geom_histogram(bins = 10) +
+  facet_wrap(~desenla_fallecido) +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Frecuencia",
+    title = "Distribución de la saturación de oxígeno según desenlace"
+  )
+```
+
+**Interpretación:** Los histogramas permiten observar y comparar la distribución de la saturación de oxígeno entre los pacientes que presentaron y no presentaron el desenlace de fallecimiento.
+
+## 3.5. Variables continuas versus continuas
+
+La relación entre dos variables continuas permite explorar cómo se comportan conjuntamente dos variables numéricas. En este caso, se analizará la relación entre `Saturación_O2` y `Glucosa`. Para ello, se utilizará un gráfico de dispersión, en el que cada punto representa una observación de la base de datos.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2, y = Glucosa)) +
+  geom_point() +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Glucosa",
+    title = "Relación entre saturación de oxígeno y glucosa"
+  )
+```
+
+**Interpretación:** El gráfico de dispersión muestra una distribución heterogénea de los valores de glucosa según los niveles de saturación de oxígeno. Se observa una mayor concentración de puntos hacia la zona correspondiente a valores altos de saturación de oxígeno y valores bajos de glucosa. Asimismo, se identifican puntos más dispersos y algunas observaciones alejadas de las zonas de mayor concentración. En conjunto, la distribución de los puntos no muestra visualmente una tendencia lineal claramente definida entre ambas variables.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2, y = Glucosa)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Glucosa",
+    title = "Relación entre saturación de oxígeno y glucosa con línea de regresión"
+  )
+```
+
+**Interpretación:** El gráfico de dispersión con línea de regresión muestra una ligera tendencia positiva entre la saturación de oxígeno y la glucosa. La línea de regresión presenta una pendiente ascendente, lo que indica que, en términos generales, los valores de glucosa tienden a aumentar ligeramente conforme aumentan los valores de saturación de oxígeno. Sin embargo, los puntos se encuentran ampliamente dispersos alrededor de la línea, por lo que la tendencia observada no es marcada.
+
+A continuación, se utilizará la función `geom_smooth()` para añadir una línea de tendencia suavizada al gráfico de dispersión. Esta representación permite observar de manera general el comportamiento de la relación entre la saturación de oxígeno y la glucosa.
+
+```{r}
+data_covid |>  
+  ggplot(aes(x = Saturación_O2, y = Glucosa)) +
+  geom_point() +
+  geom_smooth(stat = "smooth", se = TRUE) +
+  labs(
+    x = "Saturación de oxígeno",
+    y = "Glucosa",
+    title = "Tendencia entre saturación de oxígeno y glucosa"
+  )
+```
+
+**Interpretación:** El gráfico de dispersión con línea de tendencia suavizada muestra un comportamiento variable entre la saturación de oxígeno y la glucosa. La curva presenta inicialmente una tendencia ascendente, seguida de una disminución y posteriormente de una ligera variación ascendente antes de volver a descender. Este comportamiento indica que la relación entre ambas variables no sigue una tendencia uniforme en todo el rango de valores. Además, la dispersión de los puntos alrededor de la curva muestra variabilidad en las observaciones.
+
+Finalmente, se utilizará la función `ggpairs()` para visualizar de manera conjunta la relación entre diferentes variables continuas. Esta función permite observar los gráficos de dispersión entre pares de variables y sus respectivos coeficientes de correlación, facilitando la exploración de las relaciones entre las variables numéricas seleccionadas.
+
+```{r}
+data_covid |>  
+  select(Saturación_O2, Glucosa, Temperatura) |>  
+  ggpairs(
+    columnLabels = c(
+      "Saturación de oxígeno",
+      "Glucosa",
+      "Temperatura"
+    )
+  )
+```
+
+**Interpretación:** La matriz de gráficos permite observar las relaciones entre la saturación de oxígeno, la glucosa y la temperatura. Los coeficientes de correlación muestran una asociación lineal positiva marcada entre la saturación de oxígeno y la temperatura (r = 0.865). En cambio, la relación entre la saturación de oxígeno y la glucosa es débil (r = 0.123), al igual que la relación entre la glucosa y la temperatura (r = 0.140). Estos resultados permiten identificar diferencias en la intensidad de la asociación lineal entre los pares de variables analizados.
+
+## **4. Exportando figuras**
+
+La función `ggsave()` permite guardar los gráficos generados en R en formato de imagen. Esta función permite establecer el nombre del archivo, el ancho, el alto y la resolución de la figura, facilitando su incorporación en el informe final.
+
+```{r}
+ggsave(
+  "figura_ggpairs.png",
+  width = 7,
+  height = 4,
+  dpi = 300
+)
+```
+
+## **5. Cálculo de tamaño de muestra**
+
+El cálculo del tamaño de muestra permite determinar el número de participantes necesarios para realizar un estudio, considerando los parámetros estadísticos establecidos. En esta sección se presentan dos ejemplos de cálculo de tamaño de muestra: uno para un estudio de prevalencia y otro para un estudio de casos y controles, utilizando las funciones disponibles en el paquete `epiR` de R.
+
+```{r}
+library(epiR)
+```
+
+## 5.1. Estudio de prevalencia
+
+Los estudios de prevalencia permiten describir la frecuencia de un fenómeno de salud en una población en un momento determinado. Cuando la variable de interés es categórica, el cálculo del tamaño de muestra considera principalmente la prevalencia esperada, el margen de error y el nivel de confianza.
+
+**Caso 1.** Se desea estimar el tamaño de muestra necesario para un estudio de prevalencia de anemia en niños de 6 a 35 meses de edad en el Perú. Como referencia para establecer la prevalencia esperada, se utilizará un estudio transversal realizado en Perú, en el cual se reportó una prevalencia de anemia de 53 %. A partir de esta prevalencia esperada, se calculará el tamaño de muestra considerando un error absoluto de 5 % y un nivel de confianza del 95 %. (**DOI:** 10.1186/s40795-021-00417-3)
+
+Para realizar el cálculo del tamaño de muestra se utilizó la función `epi.sssimpleestb()` del paquete `epiR`. Se consideró como prevalencia esperada el valor de 53 % reportado en el estudio de referencia (`Py = 0.53`), un error absoluto de 5 % y un nivel de confianza del 95 %.
+
+```{r}
+epi.sssimpleestb(
+  N = NA,
+  Py = 0.53,
+  epsilon = 0.05,
+  error = "absolute",
+  se = 1,
+  sp = 1,
+  nfractional = FALSE,
+  conf.level = 0.95
+)
+```
+
+El cálculo realizado mediante la función `epi.sssimpleestb()` determinó un tamaño de muestra necesario de **383 participantes**. Este resultado se obtuvo considerando una prevalencia esperada de anemia de 53 %, un error absoluto de 5 % y un nivel de confianza del 95 %.
+
+## 5.2. Cálculo de tamaño de muestra para un estudio de casos y controles 
+
+En los estudios de casos y controles se comparan dos grupos: participantes que presentan el desenlace de interés, denominados casos, y participantes que no lo presentan, denominados controles. Para calcular el tamaño de muestra mediante la función `epi.sscc()` se consideran, entre otros parámetros, el odds ratio (OR) que se desea detectar y la proporción del desenlace o exposición en el grupo control.
+
+**Caso 2.** Se desea evaluar la asociación entre la anemia ferropénica y la enfermedad pulpar en niños de 5 a 11 años. Como referencia se utilizará un estudio de casos y controles realizado en la selva central del Perú, que incluyó 90 casos y 180 controles. En dicho estudio se reportó una asociación entre anemia ferropénica y enfermedad pulpar con un odds ratio de 7.44. La frecuencia de anemia fue de 38 % en el grupo control. A partir de estos datos se calculará el tamaño de muestra necesario para un estudio de casos y controles. (**DOI:** 10.1590/1678-7757-2024-0014)
+
+```{r}
+epi.sscc(
+  OR = 7.44,
+  p1 = NA,
+  p0 = 0.38,
+  n = NA,
+  power = 0.80,
+  r = 2,
+  phi.coef = 0,
+  design = 1,
+  sided.test = 2,
+  conf.level = 0.95,
+  method = "unmatched",
+  nfractional = FALSE,
+  fleiss = FALSE
+)
+```
+
+El cálculo realizado mediante la función `epi.sscc()` determinó un tamaño de muestra necesario de **41 participantes**, distribuidos en 14 casos y 27 controles. El cálculo se realizó considerando un odds ratio de 7.44, una proporción de exposición de 38 % en el grupo control, una relación de 1 caso por cada 2 controles, una potencia estadística del 80 % y un nivel de confianza del 95 %.
+
+## 5.3. Resumen de los cálculos realizados 
+
+En esta sección se realizaron dos ejercicios de cálculo de tamaño de muestra utilizando el paquete `epiR` en R. Para el estudio de prevalencia se obtuvo un tamaño de muestra de **383 participantes**, considerando una prevalencia esperada de anemia de **53 %**, un error absoluto de **5 %** y un nivel de confianza del **95 %**. Para el estudio de casos y controles se obtuvo un tamaño de muestra de **41 participantes**, distribuidos en **14 casos y 27 controles**, considerando un odds ratio de **7.44**, una proporción de exposición de **38 % en el grupo control**, una potencia del **80 %** y un nivel de confianza del **95 %**.
+
+Estos ejercicios permitieron aplicar en R los procedimientos de cálculo de tamaño de muestra para diferentes diseños de investigación, utilizando parámetros obtenidos de estudios científicos publicados.
+
+## **6. Conclusiones**
+
+- El uso de `ggplot2` facilitó la elaboración de diferentes gráficos descriptivos en R, seleccionando las funciones de visualización según el tipo de variable analizada.
+
+- Las funciones `geom_bar()`, `geom_histogram()` y `geom_boxplot()` facilitaron la representación de variables categóricas y numéricas, permitiendo observar sus frecuencias, distribución y dispersión.
+
+- Las funciones `geom_point()`, `geom_smooth()` y `ggpairs()` facilitaron la exploración de relaciones entre variables continuas y la identificación de la intensidad de sus asociaciones mediante los coeficientes de correlación.
+
+- La función `ggsave()` se utilizó para exportar las figuras generadas en R, estableciendo dimensiones y resolución adecuadas para su incorporación en el informe desarrollado en Quarto.
+
+- Las funciones `epi.sssimpleestb()` y `epi.sscc()` del paquete `epiR` se aplicaron para calcular el tamaño de muestra en estudios de prevalencia y casos y controles, utilizando parámetros obtenidos de estudios científicos publicados.

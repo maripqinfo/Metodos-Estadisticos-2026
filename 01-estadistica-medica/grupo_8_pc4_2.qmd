@@ -1,0 +1,408 @@
+---
+title: "grupo_08_pc4_2"
+subtitle: "COVID-19 y diabetes mellitus — Semanas 14"
+author:
+  - "1. ASTRID SHANTALLE CAMACHO ALARCON"
+  - "2. ANA DEL ROSARIO ORMEÑO ANTON"
+  - "3. ALEXIA ESTEFANY GOMEZ MARTEL"
+  - "4. MARIA DEL ROSARIO PEREZ QUISPE"
+  - "5. THIAGO ANDRE VILLANUEVA BALVIN"
+format:
+  html:
+    embed-resources: true
+    echo: true
+---
+
+## Instalar y cargar los paquetes
+
+```{r}
+#| eval: false
+install.packages("mice")
+install.packages("ggmice")
+```
+
+**Nota:** Si los paquetes `mice` y `ggmice` aún no están instalados,ejecuta estas dos líneas una sola vez en la consola de RStudio.La opción `#| eval: false` evita que Quarto intente instalarlos cada vez que se pulsa **Render**.
+
+```{r}
+library(mice)
+library(tidyverse)
+library(here)
+library(rio)
+library(ggmice)
+library(gtsummary)
+```
+
+**Interpretación:** Se cargan las librerías necesarias para reproducir
+
+## 1 Datos perdidos en investigación en salud
+
+En una base clínica, una medición puede no estar disponible porque no se realizó o no se registró. En nuestro archivo, los valores faltantes no aparecen inicialmente como `NA`. Para tres biomarcadores se puede identificar la ausencia de medición mediante las columnas originales que indican si se midieron. El análisis de casos completos descartaría a los pacientes que tengan al menos una de las mediciones seleccionadas ausente, lo que puede reducir la precisión y producir sesgo.
+
+## 2 Imputación de datos
+
+La imputación múltiple por ecuaciones encadenadas (MICE) permite generar varias estimaciones plausibles para los valores faltantes, en lugar de reemplazarlos por una única media. En este trabajo se utilizarán 20 imputaciones y 20 iteraciones, como en el ejercicio de clase. El método PMM (emparejamiento por media predictiva) se aplicará a las mediciones cuantitativas faltantes. Las estimaciones no representan mediciones clínicas reales y dependen de la calidad de los predictores y de los supuestos del modelo.
+
+## 3 El dataset para este ejercicio
+
+Se utiliza el archivo original `covid_19_diabetes.csv`, que contiene 686 registros y 85 variables. Entre ellas se encuentran edad, comorbilidades, resultados de laboratorio y desenlace de fallecimiento.
+
+### Cargando los datos
+
+```{r}
+data_covid <- import(here("data", "covid_19_diabetes.csv"))
+```
+
+**Interpretación:** Se incluyen características demográficas, como la edad; antecedentes clínicos, como diabetes y otras comorbilidades; resultados de laboratorio y el desenlace de fallecimiento. La función import() permite importar el archivo covid_19_diabetes.csv desde la carpeta data del proyecto, mientras que here() facilita la identificación de la ruta del archivo.
+
+### Un vistazo a los datos
+
+```{r}
+head(data_covid)
+```
+
+**Interpretación:** La función head() permite visualizar los primeros seis registros de la base de datos data_covid. Se observan variables relacionadas con la hospitalización, edad, características clínicas y desenlace de los pacientes. La columna `Edad` contiene la edad numérica; no debe confundirse con `edad`, que contiene categorías de edad. La variable `desenla_fallecido` registra el desenlace Sí/No.El cual, permite conocer cómo están organizados los datos antes de realizar el análisis.
+
+## 4 Realizando la imputación de datos
+
+### 4.1 ¿Dónde están los valores perdidos?
+
+Para eso vamos a utilizar
+
+1.  colSums(is.na(data_covid)) Cuenta los valores faltantes (NA) en cada columna o variable.
+
+Por ejemplo, permite saber cuántos datos faltan en Edad, Glucosa, Troponina, etc.
+
+2.  sum(is.na(data_covid)) Cuenta el total de valores faltantes en toda la base de datos.
+
+```{r}
+colSums(is.na(data_covid))
+sum(is.na(data_covid))
+```
+
+**Interpretación:** La revisión del CSV original devuelve cero valores `NA`. Esto no demuestra que todas las mediciones se hayan realizado, pues la base dispone de indicadores de medición.
+
+```{r}
+# Comprobar que los ceros coinciden exactamente con la ausencia de medición.
+table(data_covid$Glucosa_medida, data_covid$Glucosa == 0,
+      useNA = "ifany")
+table(data_covid$IL6_medida, data_covid$IL6 == 0,
+      useNA = "ifany")
+table(data_covid$Troponina_medida, data_covid$Troponina == 0,
+      useNA = "ifany")
+```
+
+**Interpretación:** En Glucosa, los 203 registros con indicador No tienen valor cero; en IL6, los 412; y en Troponina, los 97. No hay ceros entre los registros marcados Sí para estas tres variables. Se seleccionan estas mediciones por su codificación consistente. No se generaliza esta regla a los demás biomarcadores, pues algunos contienen valores distintos de cero cuando el indicador es No, o ceros cuando es Sí; se necesitaría aclarar su significado con el diccionario de datos.
+
+```{r}
+# Crear una copia para el análisis, sin alterar la base original.
+variables <- c("Edad", "diabetes_mell_complicada", "enfer_renal",
+               "falla_card_conges", "enf_pulmonar_obstruc_cronica",
+               "Glucosa", "IL6", "Troponina", "desenla_fallecido")
+
+data_analisis <- data_covid |>
+  mutate(
+    Glucosa = replace(Glucosa, which(Glucosa_medida == "No" & Glucosa == 0), NA),
+    IL6 = replace(IL6, which(IL6_medida == "No" & IL6 == 0), NA),
+    Troponina = replace(Troponina,
+                        which(Troponina_medida == "No" & Troponina == 0), NA)
+  ) |>
+  dplyr::select(all_of(variables))
+
+colSums(is.na(data_analisis))
+round(100 * colMeans(is.na(data_analisis)), 2)
+sum(is.na(data_analisis))
+table(rowSums(is.na(data_analisis)))
+```
+
+**Interpretación:** Después de recodificar los ceros respaldados por sus indicadores, Glucosa tiene 203 valores perdidos (29,59 %), IL6 tiene 412 (60,06 %) y Troponina tiene 97 (14,14 %). En total, se identifican 712 celdas faltantes en las nueve variables seleccionadas. Hay 171 registros completos, 369 con una medición faltante, 95 con dos y 51 con tres. IL6 requiere especial cautela por su elevada proporción de datos faltantes.
+
+```{r}
+data_analisis |>
+  dplyr::select(all_of(variables)) |>
+  ggmice::plot_pattern(square = TRUE, rotate = TRUE)
+```
+
+**Interpretación:** El mapa de calor representa los patrones de datos observados y faltantes. Permite identificar las combinaciones de ausencia de Glucosa, IL6 y Troponina. Solo 171 de 686 registros (24,93 %) son completos en estas nueve variables, por lo que eliminar todas las filas incompletas descartaría 515 registros (75,07 %).
+
+### 4.2 Comparación de participantes con y sin valores perdidos
+
+```{r}
+tabla_glucosa <- data_analisis |>
+  dplyr::select(all_of(variables)) |>
+  mutate(missing = factor(
+    is.na(Glucosa),
+    levels = c(FALSE, TRUE),
+    labels = c("Sin valores perdidos", "Con valores perdidos")
+  )) |>
+  tbl_summary(
+    by = missing,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"),
+    type = list(Edad ~ "continuous", Glucosa ~ "continuous",
+                IL6 ~ "continuous", Troponina ~ "continuous"),
+    missing = "ifany"
+  ) |>
+  modify_header(label = "**Variable**",
+                all_stat_cols() ~ "**{level}**<br>N = {n} ({style_percent(p, digits=1)}%)") |>
+  modify_caption("Características según disponibilidad de Glucosa") |>
+  bold_labels()
+
+tabla_il6 <- data_analisis |>
+  dplyr::select(all_of(variables)) |>
+  mutate(missing = factor(
+    is.na(IL6),
+    levels = c(FALSE, TRUE),
+    labels = c("Sin valores perdidos", "Con valores perdidos")
+  )) |>
+  tbl_summary(
+    by = missing,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"),
+    type = list(Edad ~ "continuous", Glucosa ~ "continuous",
+                IL6 ~ "continuous", Troponina ~ "continuous"),
+    missing = "ifany"
+  ) |>
+  modify_header(label = "**Variable**",
+                all_stat_cols() ~ "**{level}**<br>N = {n} ({style_percent(p, digits=1)}%)") |>
+  modify_caption("Características según disponibilidad de IL6") |>
+  bold_labels()
+
+tabla_troponina <- data_analisis |>
+  dplyr::select(all_of(variables)) |>
+  mutate(missing = factor(
+    is.na(Troponina),
+    levels = c(FALSE, TRUE),
+    labels = c("Sin valores perdidos", "Con valores perdidos")
+  )) |>
+  tbl_summary(
+    by = missing,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"),
+    type = list(Edad ~ "continuous", Glucosa ~ "continuous",
+                IL6 ~ "continuous", Troponina ~ "continuous"),
+    missing = "ifany"
+  ) |>
+  modify_header(label = "**Variable**",
+                all_stat_cols() ~ "**{level}**<br>N = {n} ({style_percent(p, digits=1)}%)") |>
+  modify_caption("Características según disponibilidad de Troponina") |>
+  bold_labels()
+
+tabla <- tbl_merge(
+  tbls = list(tabla_glucosa, tabla_il6, tabla_troponina),
+  tab_spanner = c("**Glucosa**", "**IL6**", "**Troponina**")
+)
+```
+
+**Interpretación:** Se crean tres tablas que comparan pacientes con y sin cada medición. Se utilizan media y desviación estándar en variables cuantitativas, y frecuencias y porcentajes en variables categóricas, siguiendo el procedimiento del doctor.
+
+```{r}
+tabla
+```
+
+**Interpretación:** Para Glucosa, los 483 pacientes con medición presentan una edad promedio de 65,65 años, frente a 61,65 en los 203 sin medición. Para IL6, los promedios son 66,39 y 63,19 años, respectivamente. Para Troponina, los promedios son 65,73 y 56,81 años; además, el porcentaje de fallecidos es 26,15 % entre los pacientes con medición y 14,43 % entre quienes no tienen medición. Estas diferencias descriptivas sugieren que la disponibilidad de las pruebas puede relacionarse con características de los pacientes. No prueban un mecanismo de ausencia específico (MCAR, MAR o MNAR). La imputación múltiple se justifica como estrategia a evaluar, no como garantía de ausencia de sesgo.
+
+### 4.3 ¿Qué variables debo incluir en el proceso de imputación?
+
+```{r}
+input_data <- data_analisis |>
+  dplyr::select(all_of(variables)) |>
+  mutate(across(
+    c(diabetes_mell_complicada, enfer_renal, falla_card_conges,
+      enf_pulmonar_obstruc_cronica, desenla_fallecido),
+    ~ factor(.x, levels = c("No", "Sí"))
+  ))
+
+str(input_data)
+```
+
+**Interpretación:** Se seleccionan las nueve variables que se utilizarán en el modelo de regresión: Edad, diabetes complicada, enfermedad renal, falla cardíaca congestiva, enfermedad pulmonar obstructiva crónica, Glucosa, IL6, Troponina y desenlace de fallecimiento. Las cinco variables categóricas se convierten en factores con No como referencia. Las variables completas también sirven como predictoras. No se incluye `diabetes_mell_simple` porque todos los registros tienen la categoría Sí, ni los indicadores de medición que definen directamente la ausencia. La selección es una propuesta exploratoria para reproducir el ejercicio, no una selección clínica validada.
+
+### 4.4 La función `mice()` para imputar datos
+
+```{r}
+names(input_data)
+```
+
+**Interpretación:** Se verifica el orden exacto de las nueve columnas para asignar correctamente el método de imputación. Glucosa, IL6 y Troponina se encuentran en las posiciones 6, 7 y 8.
+
+```{r}
+data_imputada <- mice(
+  input_data,
+  m = 20,
+  method = c("", "", "", "", "", "pmm", "pmm", "pmm", ""),
+  maxit = 20,
+  seed = 3,
+  print = FALSE
+)
+```
+
+**Interpretación:** Se solicitan 20 bases imputadas con 20 iteraciones del algoritmo y semilla 3 para reproducibilidad. Se usa PMM en las tres variables cuantitativas faltantes. Las comillas vacías indican que las demás variables no requieren imputación. El método `logreg` del ejemplo del doctor no se aplica porque ninguna de las variables binarias seleccionadas contiene valores perdidos. No se generan ausencias artificiales para utilizar ese método.
+
+```{r}
+data_imputada
+data_imputada$loggedEvents
+```
+
+**Interpretación:** Se obtiene un objeto de clase `mids` con `r data_imputada$m` imputaciones y se puede consultar la matriz de predictores. Los eventos registrados deben revisarse antes de aceptar los resultados. Se registraron `r if (is.null(data_imputada$loggedEvents)) 0 else nrow(data_imputada$loggedEvents)` eventos en esta ejecución; su significado depende del contenido de la salida.
+
+## 5 Analizando los datos imputados
+
+Los siguientes gráficos comparan los valores observados y los datos completados. La categoría `.imp = 0` corresponde a la base original de análisis; `.imp = 1` a `.imp = 20` corresponden a las bases completadas. PMM utiliza valores de donantes observados, pero la plausibilidad también depende de las distribuciones y la relación entre variables.
+
+### Para la variable Glucosa
+
+```{r}
+ggmice(data_imputada, aes(x = .imp, y = Glucosa)) +
+  geom_jitter(height = 0, width = 0.25, alpha = 0.4, na.rm = TRUE) +
+  geom_boxplot(width = 0.5, linewidth = 0.7, alpha = 0.55,
+               outlier.shape = NA, na.rm = TRUE) +
+  labs(x = "Número de imputación", y = "Glucosa")
+```
+
+**Interpretación:** Se comparan las 20 distribuciones completadas con la distribución observada de 483 mediciones, cuya mediana es 141 y cuyo rango es de 26 a 824. Se deben evaluar los cambios en la mediana, dispersión y valores extremos; la similitud visual no demuestra por sí sola que la imputación sea válida.
+
+### Para la variable IL6
+
+```{r}
+ggmice(data_imputada, aes(x = .imp, y = IL6)) +
+  geom_jitter(height = 0, width = 0.25, alpha = 0.4, na.rm = TRUE) +
+  geom_boxplot(width = 0.5, linewidth = 0.7, alpha = 0.55,
+               outlier.shape = NA, na.rm = TRUE) +
+  labs(x = "Número de imputación", y = "IL6")
+```
+
+**Interpretación:** Las 274 mediciones observadas presentan una mediana de 42,64 y un máximo de 56981,88. La distribución es muy asimétrica y los valores extremos pueden dificultar la lectura del gráfico. Como falta el 60,06 % de los registros, los resultados para IL6 deben considerarse especialmente sensibles al modelo de imputación.
+
+### Para la variable Troponina
+
+```{r}
+ggmice(data_imputada, aes(x = .imp, y = Troponina)) +
+  geom_jitter(height = 0, width = 0.25, alpha = 0.4, na.rm = TRUE) +
+  geom_boxplot(width = 0.5, linewidth = 0.7, alpha = 0.55,
+               outlier.shape = NA, na.rm = TRUE) +
+  labs(x = "Número de imputación", y = "Troponina")
+```
+
+**Interpretación:** Los 589 valores observados tienen mediana de 0,01 y rango de 0,01 a 7,81. El gráfico permite examinar si las distribuciones completadas conservan una forma razonable, teniendo en cuenta la fuerte asimetría.
+
+### Comparación de valores observados e imputados
+
+```{r}
+data_imputada_l <- complete(data_imputada, "long", include = TRUE)
+
+data_imputada_l <- data_imputada_l |>
+  mutate(imputed = factor(
+    .imp > 0, levels = c(FALSE, TRUE),
+    labels = c("Observado", "Completado")
+  ))
+
+prop.table(table(data_imputada_l$desenla_fallecido,
+                 data_imputada_l$imputed), margin = 2)
+```
+
+**Interpretación:** En la base original hay 518 pacientes no fallecidos (75,51 %) y 168 fallecidos (24,49 %). Estas proporciones deben mantenerse en las bases completadas, pues el desenlace no presenta valores faltantes y no fue imputado. La tabla conserva la función `prop.table()` del ejercicio original, pero compara bases observada y completadas, no desenlaces imputados.
+
+```{r}
+# Comparar únicamente los valores realmente imputados con los observados.
+diagnostico <- purrr::map_dfr(c("Glucosa", "IL6", "Troponina"), function(v) {
+  observado <- input_data[[v]][!is.na(input_data[[v]])]
+  imputado <- as.numeric(as.matrix(data_imputada$imp[[v]]))
+  tibble(variable = v, n_observado = length(observado),
+         n_imputado = length(imputado),
+         mediana_observada = median(observado),
+         mediana_imputada = median(imputado),
+         minimo_observado = min(observado),
+         maximo_observado = max(observado),
+         minimo_imputado = min(imputado),
+         maximo_imputado = max(imputado),
+         dentro_rango = all(imputado >= min(observado) &
+                            imputado <= max(observado)))
+})
+diagnostico
+```
+
+**Interpretación:** En las 20 imputaciones se esperan 4060 valores imputados de Glucosa, 8240 de IL6 y 1940 de Troponina. En esta ejecución, las medianas imputadas son `r paste(paste(diagnostico$variable, format(round(diagnostico$mediana_imputada, 3), trim = TRUE), sep = ": "), collapse = "; ")`. Las variables cuyos valores imputados se encuentran dentro del rango observado son: `r if (any(diagnostico$dentro_rango)) paste(diagnostico$variable[diagnostico$dentro_rango], collapse = ", ") else "ninguna"`. La comparación debe complementarse con la revisión de convergencia y de los supuestos de imputación.
+
+```{r}
+plot(data_imputada)
+```
+
+**Interpretación:** Los gráficos de trazas permiten evaluar el comportamiento de las cadenas de imputación a lo largo de las iteraciones. Se busca que las cadenas se mezclen sin tendencias persistentes; la conclusión depende de la inspección de los gráficos obtenidos al ejecutar el documento.
+
+### 5.1 Procedimientos adicionales luego de la imputación
+
+Se ajusta una regresión logística multivariable para explorar la asociación entre las variables seleccionadas y el fallecimiento, con No como categoría de referencia del desenlace.
+
+```{r}
+modelo_multi <- with(
+  data_imputada,
+  glm(desenla_fallecido ~ Edad + diabetes_mell_complicada +
+        enfer_renal + falla_card_conges + enf_pulmonar_obstruc_cronica +
+        Glucosa + IL6 + Troponina,
+      family = binomial(link = "logit"))
+)
+
+modelo_pool <- pool(modelo_multi)
+resultados_pool <- summary(modelo_pool, conf.int = TRUE, exponentiate = TRUE)
+resultados_pool
+```
+
+**Interpretación:** `with()` ajusta el modelo en cada una de las 20 bases imputadas y `pool()` combina los coeficientes y sus incertidumbres según las reglas de Rubin. Un OR ajustado mayor que 1 indica mayores odds de fallecimiento y un OR menor que 1 indica menores odds, manteniendo las demás variables constantes. En las variables continuas el OR se interpreta por una unidad registrada en el CSV. Un intervalo de confianza que contiene 1 no permite concluir una asociación estadísticamente significativa al nivel de 5 %.
+
+```{r}
+tabla_multi <- modelo_multi |>
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      Edad ~ "Edad",
+      diabetes_mell_complicada ~ "Diabetes mellitus complicada",
+      enfer_renal ~ "Enfermedad renal",
+      falla_card_conges ~ "Falla cardíaca congestiva",
+      enf_pulmonar_obstruc_cronica ~ "Enfermedad pulmonar obstructiva crónica",
+      Glucosa ~ "Glucosa",
+      IL6 ~ "IL6",
+      Troponina ~ "Troponina"
+    )
+  ) |>
+  bold_p(t = 0.05) |>
+  modify_header(estimate = "**OR ajustado**", p.value = "**p valor**")
+```
+
+**Interpretación:** Se organiza la presentación de los OR ajustados, intervalos de confianza y valores p en una tabla de regresión, conservando las funciones del ejercicio original.
+
+```{r}
+tabla_multi
+```
+
+**Interpretación:** Los términos con p menor que 0,05 en la ejecución del modelo combinado, excluyendo el intercepto, son: `r { z <- resultados_pool$term[which(resultados_pool$term != "(Intercept)" & resultados_pool$p.value < 0.05)]; if (length(z)) paste(z, collapse = ", ") else "ninguno" }`. La dirección y magnitud de cada asociación se deben interpretar según su OR e intervalo de confianza.
+
+```{r}
+#| echo: false
+#| results: asis
+for (i in which(resultados_pool$term != "(Intercept)")) {
+  fila <- resultados_pool[i, ]
+  or <- fila$estimate
+  p <- fila$p.value
+  direccion <- if (is.na(or)) "dirección no estimable" else if (or > 1) {
+    "mayores odds de fallecimiento"
+  } else if (or < 1) {
+    "menores odds de fallecimiento"
+  } else "odds sin cambio estimado"
+  evidencia <- if (is.na(p)) "valor p no disponible" else if (p < 0.05) {
+    "asociación estadísticamente significativa al 5 %"
+  } else "sin evidencia estadística suficiente al 5 %"
+  cat(sprintf("- **%s:** OR ajustado = %s; p = %s; %s; %s.\\n",
+              fila$term, format(signif(or, 4), trim = TRUE),
+              format.pval(p, digits = 3, eps = 0.001),
+              direccion, evidencia))
+}
+```
+
+Este modelo es exploratorio; no demuestra causalidad ni está validado para predicción clínica. Se recomienda comprobar la forma funcional de los predictores continuos, el ajuste del modelo y la sensibilidad a los datos faltantes, especialmente IL6.
+
+## Conclusiones
+
+El conjunto original contiene 686 registros y 85 variables. En las nueve variables seleccionadas se identificaron 712 valores faltantes mediante una regla respaldada por los indicadores de medición de Glucosa, IL6 y Troponina. El análisis de casos completos conservaría solamente 171 registros. La imputación múltiple con MICE permite incorporar los 686 registros al análisis bajo los supuestos de la metodología, sin modificar los valores observados. Los OR, intervalos de confianza y valores p se generan al ejecutar el documento; no se han fijado resultados de regresión de manera artificial.

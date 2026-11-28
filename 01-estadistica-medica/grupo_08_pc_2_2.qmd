@@ -1,0 +1,211 @@
+---
+title: "grupo_08_pc2_2"
+author:
+  1) ASTRID SHANTALLE CAMACHO ALARCON
+  2) ANA DEL ROSARIO ORMEÑO ANTON
+  3) ALEXIA ESTEFANY GOMEZ MARTEL
+  4) MARIA DEL ROSARIO PEREZ QUISPE
+  5) THIAGO ANDRE VILLANUEVA BALVIN
+format: html
+editor: visual
+---
+
+## **PRÁCTICA CALIFICADA 2 (PC2-2)**
+
+## **1. Introducción**
+
+Las pruebas estadísticas permiten analizar los datos y determinar si los resultados observados son compatibles con determinados supuestos o modelos. Entre estas herramientas se encuentran las pruebas de bondad de ajuste, que permiten comparar los datos observados con los valores esperados según una distribución determinada.
+
+En este trabajo se presenta la aplicación de pruebas de bondad de ajuste para datos continuos y categóricos, mediante la prueba de Shapiro-Wilk y la prueba de Chi-cuadrado, respectivamente. Asimismo, se aplican un modelo de regresión lineal simple y un modelo de regresión lineal múltiple. Además, se describen sus principales fundamentos, hipótesis, procedimientos e interpretación de los resultados obtenidos mediante el programa R.
+
+## **2. Pruebas de bondad de ajuste**
+
+Las pruebas de bondad de ajuste permiten evaluar qué tan bien los datos observados se ajustan a una distribución o modelo esperado. Para ello, se comparan los resultados obtenidos en una muestra con los valores que se esperarían de acuerdo con una determinada distribución teórica.
+
+Estas pruebas pueden aplicarse a diferentes tipos de variables. En el caso de variables categóricas, una de las pruebas más utilizadas es la prueba de Chi-cuadrado de bondad de ajuste. Para variables continuas, pueden utilizarse pruebas de normalidad como Shapiro-Wilk y Kolmogorov-Smirnov.
+
+En este trabajo se aplicarán pruebas de bondad de ajuste para evaluar tanto una variable continua como una variable categórica. Para la variable continua se utilizará la prueba de Shapiro-Wilk, mientras que para la variable categórica se aplicará la prueba de Chi-cuadrado de bondad de ajuste.
+
+## 2.1. Prueba de Shapiro-Wilk para datos continuos 
+
+La prueba de Shapiro-Wilk permite evaluar si una variable numérica presenta una distribución aproximadamente normal. Esta evaluación es importante porque algunas pruebas estadísticas, como la prueba t de Student y el ANOVA, requieren que los datos cumplan con el supuesto de normalidad.
+
+En esta prueba, la hipótesis nula establece que los datos provienen de una distribución normal, mientras que la hipótesis alternativa plantea que los datos no provienen de una distribución normal.
+
+**H₀:** La variable presenta una distribución normal.
+
+**H₁:** La variable no presenta una distribución normal.
+
+Para este análisis se evaluará la distribución de la variable glucosa, expresada en mg/dL, mediante la función `shapiro.test()` de R.
+
+```{r}
+shapiro.test(datos$glucosa_mg_dl)
+```
+
+### Interpretación de resultados
+
+La prueba de Shapiro-Wilk aplicada a la variable glucosa_mg_dl obtuvo un estadístico W = 0.98109 y un valor de p = 0.08991. Debido a que el valor de p es mayor que 0.05, no se rechaza la hipótesis nula.
+
+Por lo tanto, no se encuentra evidencia estadísticamente significativa para afirmar que los datos de glucosa se alejan de una distribución normal. En consecuencia, la variable glucosa_mg_dl presenta una distribución compatible con la normalidad en los participantes evaluados.
+
+## 2.2. Prueba de Chi-cuadrado de bondad de ajuste
+
+La prueba de Chi-cuadrado de bondad de ajuste permite determinar si las frecuencias observadas de una variable categórica se ajustan a unas proporciones esperadas previamente establecidas. Para ello, se comparan las frecuencias observadas en la muestra con las frecuencias que se esperarían de acuerdo con las proporciones planteadas.
+
+En este caso, se analizará la variable estado nutricional de 120 participantes. Se considerará como distribución esperada un 25% de participantes con bajo peso, 50% con estado nutricional normal y 25% con sobrepeso.
+
+### Hipótesis
+
+**H₀:** La distribución observada del estado nutricional se ajusta a las proporciones esperadas de 25% para bajo peso, 50% para normal y 25% para sobrepeso.
+
+**H₁:** La distribución observada del estado nutricional no se ajusta a las proporciones esperadas de 25% para bajo peso, 50% para normal y 25% para sobrepeso.
+
+```{r}
+library(here)
+library(rio)
+```
+
+```{r}
+datos <- import(here("data", "chicuadrado_bondad_ajuste.csv"))
+```
+
+```{r}
+str(datos)
+```
+
+### Frecuencias observadas
+
+Para conocer la distribución observada de los participantes según su estado nutricional, se obtiene la frecuencia de cada categoría mediante la función `table()`.
+
+```{r}
+tabla_ajuste <- table(datos$estado_nutricional)
+tabla_ajuste
+```
+
+### Frecuencias esperadas
+
+De acuerdo con la distribución planteada, se espera que el 25% de los participantes presente bajo peso, el 50% tenga un estado nutricional normal y el 25% presente sobrepeso. A partir de estas proporciones y del total de 120 participantes, se calculan las frecuencias esperadas para cada categoría.
+
+```{r}
+proporciones <- c(0.25, 0.50, 0.25)
+
+esperados <- 120 * proporciones
+esperados
+```
+
+Las frecuencias esperadas son 30 participantes con bajo peso, 60 con estado nutricional normal y 30 con sobrepeso.
+
+### Aplicación de la prueba Chi-cuadrado
+
+Para determinar si existe una diferencia significativa entre las frecuencias observadas y las frecuencias esperadas, se aplica la prueba de Chi-cuadrado de bondad de ajuste mediante la función `chisq.test()`.
+
+```{r}
+resultado <- chisq.test(
+  x = tabla_ajuste,
+  p = proporciones
+)
+
+resultado
+```
+
+### Interpretación de resultados
+
+La prueba de Chi-cuadrado de bondad de ajuste obtuvo un valor de χ² = 10.8, con 2 grados de libertad y un valor de p = 0.004517. Debido a que el valor de p es menor que el nivel de significancia establecido (α = 0.05), se rechaza la hipótesis nula.
+
+Por lo tanto, existe evidencia estadísticamente significativa para afirmar que la distribución observada del estado nutricional difiere de las proporciones esperadas de 25% para bajo peso, 50% para estado nutricional normal y 25% para sobrepeso. En los 120 participantes se observaron 29 casos de bajo peso, 46 de estado nutricional normal y 45 de sobrepeso, mientras que se esperaban 30, 60 y 30 casos, respectivamente. Por ello, la distribución del estado nutricional no se ajusta a las proporciones planteadas inicialmente.
+
+## **3. Regresión lineal simple** 
+
+La regresión lineal simple es un método estadístico que permite analizar la relación entre una variable independiente y una variable dependiente. Su objetivo es determinar si los cambios en la variable independiente se relacionan con cambios en la variable dependiente y estimar una ecuación que permita describir esta relación.
+
+El modelo de regresión lineal simple se expresa mediante la siguiente ecuación:
+
+**Y = β₀ + β₁X + ε**
+
+Donde **Y** representa la variable dependiente, **X** representa la variable independiente, **β₀** corresponde al intercepto, **β₁** representa el cambio esperado en Y por cada unidad de cambio en X y **ε** representa el error aleatorio.
+
+En este trabajo se evaluará la relación entre la edad de los participantes y el nivel de glucosa en sangre. La **edad** será considerada como variable independiente y la **glucosa en mg/dL** como variable dependiente.
+
+### Hipótesis
+
+**H₀:** No existe una relación lineal significativa entre la edad y el nivel de glucosa en sangre.
+
+**H₁:** Existe una relación lineal significativa entre la edad y el nivel de glucosa en sangre.
+
+### Aplicación del modelo de regresión
+
+Para evaluar la relación entre la edad y el nivel de glucosa en sangre, se construye un modelo de regresión lineal simple mediante la función `lm()`.
+
+```{r}
+modelo <- lm(glucosa_mg_dl ~ edad, data = datos)
+
+modelo
+```
+
+### Resumen del modelo
+
+Para evaluar la significancia de la relación entre la edad y el nivel de glucosa, se obtiene el resumen del modelo mediante la función `summary()`.
+
+```{r}
+summary(modelo)
+```
+
+### Interpretación de resultados
+
+El modelo de regresión lineal simple permitió estimar la relación entre la edad y el nivel de glucosa. La ecuación obtenida fue **Glucosa = 102.8620 − 0.1216 × edad**. El coeficiente de -0.1216 indica que, por cada año adicional de edad, se estima una disminución aproximada de 0.12 mg/dL en el nivel de glucosa.
+
+Sin embargo, esta relación no fue estadísticamente significativa, debido a que se obtuvo un valor de p = 0.306, mayor que el nivel de significancia de 0.05. Por lo tanto, no se rechaza la hipótesis nula y no se encuentra evidencia suficiente para afirmar que exista una relación lineal significativa entre la edad y el nivel de glucosa en los participantes.
+
+Además, el modelo presentó un R² = 0.008872, lo que indica que la edad explica aproximadamente el 0.89% de la variabilidad observada en los niveles de glucosa. Esto representa una proporción muy pequeña de la variabilidad, por lo que la edad, de manera individual, presenta una capacidad explicativa limitada sobre los niveles de glucosa en este conjunto de datos.
+
+## **4. Regresión lineal múltiple**
+
+La regresión lineal múltiple es un método estadístico que permite analizar la relación entre una variable dependiente y dos o más variables independientes. A diferencia de la regresión lineal simple, este modelo permite evaluar simultáneamente el efecto de varias variables independientes sobre una variable dependiente.
+
+El modelo de regresión lineal múltiple se expresa mediante la siguiente ecuación:
+
+**Y = β₀ + β₁X₁ + β₂X₂ + ε**
+
+Donde **Y** representa la variable dependiente, **X₁** y **X₂** representan las variables independientes, **β₀** corresponde al intercepto, **β₁** y **β₂** representan los coeficientes de las variables independientes y **ε** representa el error aleatorio.
+
+En este análisis se evaluará el nivel de glucosa en sangre como variable dependiente, considerando simultáneamente la edad y el sexo como variables independientes.
+
+### Hipótesis
+
+**H₀:** No existe una relación lineal significativa entre la glucosa y las variables edad y sexo consideradas conjuntamente.
+
+**H₁:** Existe una relación lineal significativa entre la glucosa y al menos una de las variables edad y sexo consideradas conjuntamente.
+
+### Aplicación del modelo de regresión múltiple
+
+Para evaluar la relación entre el nivel de glucosa y las variables edad y sexo de manera conjunta, se construye un modelo de regresión lineal múltiple mediante la función `lm()`.
+
+```{r}
+modelo_multiple <- lm(glucosa_mg_dl ~ edad + sexo, data = datos)
+
+modelo_multiple
+```
+
+### Resumen del modelo
+
+Para evaluar la significancia de las variables incluidas en el modelo y determinar el ajuste de la regresión, se obtiene el resumen mediante la función `summary()`.
+
+```{r}
+summary(modelo_multiple)
+```
+
+### Interpretación de resultados
+
+El modelo de regresión lineal múltiple permitió evaluar simultáneamente la relación de la edad y el sexo con el nivel de glucosa. La ecuación estimada fue **Glucosa = 101.0792 − 0.1257 × edad + 4.6577 × sexoMasculino**.
+
+El coeficiente de -0.1257 para la edad indica que, manteniendo constante el sexo, por cada año adicional de edad se estima una disminución aproximada de 0.13 mg/dL en el nivel de glucosa. Sin embargo, esta relación no fue estadísticamente significativa (p = 0.287).
+
+Por otro lado, el coeficiente de 4.6577 para sexoMasculino indica que, manteniendo constante la edad, los participantes de sexo masculino presentan en promedio 4.66 mg/dL más de glucosa que los participantes de sexo femenino, que constituyen la categoría de referencia. Esta diferencia tampoco fue estadísticamente significativa (p = 0.108).
+
+El modelo presentó un R² = 0.03056, indicando que la edad y el sexo explican conjuntamente aproximadamente el 3.06% de la variabilidad observada en los niveles de glucosa. Asimismo, la prueba global del modelo presentó un valor de p = 0.1628, mayor que 0.05. Por lo tanto, no se rechaza la hipótesis nula y no se encuentra evidencia suficiente para afirmar que, en conjunto, la edad y el sexo presentan una relación lineal estadísticamente significativa con el nivel de glucosa en los participantes.
+
+## **5. Conclusiones**
+
+Las pruebas de bondad de ajuste permitieron evaluar la distribución de los datos continuos y categóricos. La prueba de Shapiro-Wilk indicó que la variable glucosa presentó una distribución compatible con la normalidad, mientras que la prueba de Chi-cuadrado mostró una diferencia estadísticamente significativa entre la distribución observada y las proporciones esperadas del estado nutricional.
+
+En cuanto a los modelos de regresión, tanto la regresión lineal simple como la múltiple no evidenciaron una relación estadísticamente significativa entre la glucosa y las variables analizadas. En la regresión simple, la edad explicó una proporción muy pequeña de la variabilidad de la glucosa. De manera similar, en la regresión múltiple, la edad y el sexo explicaron conjuntamente aproximadamente el 3.06% de dicha variabilidad. Por lo tanto, en los participantes evaluados no se encontró evidencia suficiente para afirmar que estas variables presentan una relación lineal significativa con los niveles de glucosa.

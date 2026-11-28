@@ -1,0 +1,338 @@
+---
+title:grupo_8_pc1_2
+author:   
+    1) ASTRID SHANTALLE CAMACHO ALARCON
+    2) ANA DEL ROSARIO ORMEÑO ANTON
+    3) ALEXIA ESTEFANY GOMEZ MARTEL
+    4) MARIA DEL ROSARIO PEREZ QUISPE
+    5) THIAGO ANDRE VILLANUEVA BALVIN
+format: html
+editor: visual
+---
+
+# **PRÁCTICA CALIFICADA 2 (PC1-2)**
+
+# 1. Introducción y Fundamentos Teóricos
+
+En el ciclo de vida del análisis de datos en R, el paso inmediato posterior a la importación es la inspección rigurosa en busca de anomalías, errores de tipeo, valores atípicos (outliers) o celdas vacías que puedan sesgar los resultados posteriores. Para este proceso empleamos el ecosistema tidyverse, una colección integrada de paquetes diseñada para manipular estructuras bajo el concepto de datos ordenados (tidy data), donde cada fila representa una única observación y cada columna una variable independiente. Asimismo, haremos uso de los paquetes janitor, rio y here para optimizar la gestión de directorios y la limpieza de metadatos.
+
+# 2.Configuración de Paquetes e Importación del Dataset
+
+Comenzamos instalando paquetes (en caso de requerirse) y cargando las librerías necesarias. Para garantizar la reproducibilidad, utilizamos la librería here combinada con rio para una importación limpia del archivo ubicado en el directorio de trabajo.
+
+**PAQUETES**
+
+```{r}
+install.packages("tidyverse")
+install.packages("janitor")
+```
+
+**LIBRERÍAS**
+
+```{r}
+library(tidyverse)
+library(janitor)
+library(rio)
+library(here)
+```
+
+# 3. Importación y Respaldo
+
+Importamos el archivo `covid_19_diabetes.csv`. Es una buena práctica de programación defensiva conservar siempre el objeto original intacto y asignar el dataset importado a una nueva variable de trabajo.
+
+Importación del dataset asignado asegurando que esté en la carpeta "data"
+
+```{r}
+data_covid_19_diabetes.cvs = import(here("data","covid_19_diabetes.csv"))
+```
+
+# 4. El objeto *tibble* (*tbl*)
+
+Para aprovechar al máximo las ventajas de impresión optimizada y el rendimiento del tipado estricto en tidyverse, convertimos nuestro dataframe tradicional a un objeto de tipo tibble.
+
+```{r}
+data_covid_19_diabetes.cvs = as_tibble(data_covid_19_diabetes.cvs)
+class(data_covid_19_diabetes.cvs)
+```
+
+**Nota:** El objeto ahora cuenta con una estructura moderna de tbl_df, facilitando la visualización de los tipos de datos por columna en la consola de RStudio.
+
+> Recuerda guardar siempre la copia original de tu dataset! Nota que, al convertir el objeto a un objeto de tipo tibble, si realizas cambios grandes a un dataset, es importante crear versiones nuevas del objeto. Al manipular variables dentro de un dataset, podemos cometer errores. Si tenemos un respaldo o una versión anterior, podremos enmendar el error fácilmente
+
+# 5. Inspección Inicial y Limpieza de Datos
+
+## 5.1 Dimensiones y Estructura General
+
+Evaluamos el volumen de observaciones (filas) y variables (columnas) con las funciones `dim()` y `glimpse()`.
+
+```{r}
+dim(data_covid_19_diabetes.cvs)
+```
+
+El primer número es el número de observaciones y el segundo el número de columnas (variables).
+
+```{r}
+str(data_covid_19_diabetes.cvs)
+```
+
+```{r}
+glimpse(data_covid_19_diabetes.cvs)
+```
+
+## 5.2 Estandarización de Nombres de Variables
+
+Una mala praxis común en la recolección de datos son los nombres con espacios, mayúsculas irregulares o tildes. Empleamos `clean_names()` del paquete janitor para estandarizar el esquema de nombres a formato snake_case. Usaremos el operador pipe `(|>)` para mantener un código limpio y fluido.
+
+Limpieza automática de nombres y revisión:
+
+```{r}
+data_covid_19_diabetes.cvs = clean_names(data_covid_19_diabetes.cvs)
+```
+
+Estos son los nombres de variables antes de aplicar la función `clean_names()` :
+
+```{r}
+names(data_covid_19_diabetes.cvs)
+```
+
+Y estos los nombres de variables despues de aplicar la función `clean_names()`
+
+```{r}
+names(data_covid_19_diabetes.cvs)
+```
+
+## Una pausa para aprender sobre el operador pipe `%>%`
+
+En R, es posible realizar una serie de operaciones en una "misma línea" de código, sobre un un objeto. Por ejemplo, podemos emplear la función `clean_names()` y `rename` en una misma línea de código. Esto es posible al usar el operador pipe `%>%`. Si la versión de R que tienes instalado es la versión 4.1.0 o una superior, podrás usar también el operador pipe nativo de R: `|>`.
+
+Veamos un ejemplo. En los pasos anteriores, empleamos la función `clean_names()` :
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |> clean_names() 
+names(data_covid_19_diabetes.cvs)
+```
+
+## 5.3 Eliminando columnas o filas vacías.
+
+Para evitar errores analíticos por registros en blanco, convertimos primero todas las cadenas de texto vacías en valores perdidos estándar de R (NA). Posteriormente, aplicamos remove_empty() para purgar filas o columnas completas sin información.
+
+La función **`View()`** (con la "V" mayúscula). Sirve para abrir el archivo de datos en una pestaña nueva dentro de tu entorno de desarrollo, mostrándolo en forma de una tabla interactiva parecida a una hoja de cálculo de Excel.
+
+```{r}
+View(data_covid_19_diabetes.cvs)
+```
+
+Convertir celdas vacías en valores `NA` de manera condicional:
+
+```{r}
+data_covid_19_diabetes.cvs = mutate_if(data_covid_19_diabetes.cvs, is.character, list(~na_if(.,"")))
+```
+
+Nota el constraste. Ahora todos los valores vacíos aparecen como NA.
+
+```{r}
+head(data_covid_19_diabetes.cvs)
+```
+
+Ahora sí, aplicamos la función `remove_empty()` para remover columnas y filas vacias.
+
+```{r}
+data_covid_19_diabetes.cvs= data_covid_19_diabetes.cvs |> 
+  remove_empty(which = c("rows", "cols"))
+```
+
+En el argumento `which` especificamos si se eliminarán solo filas vacías (`rows`), solo columnas vacías `(cols`) o ambas.
+
+## 5.4 Detección y Corrección de Errores de Tipeo en Variables Categóricas
+
+Las variables categóricas suelen arrastrar errores humanos de ingreso de datos. Analizamos la variable de hospitalización, por ejemplo, `pac_fue_hospital`.
+
+Inspección de frecuencias con `count()` y `table()` (incluyendo valores `NA`)
+
+```{r}
+data_covid_19_diabetes.cvs |> count(pac_fue_hospital)
+```
+
+Otra opción es la función `table()`, la cual realiza la misma tarea. Al usarla, recuerda incluir el valor "ifany" al argumento `useNA = "ifany"`. Esto permitirá que en el conteo se muestren tambien los valores perdidos.
+
+```{r}
+table(data_covid_19_diabetes.cvs$pac_fue_hospital, useNA = "ifany")
+```
+
+Esta inspección permite saber si existen errores de tipeo en la variable. En R, podemos usar dos funciones en combinación, ⁠`mutate()⁠` y ⁠`case_when()`⁠, para corregir estos errores. Para propósitos de comparación, antes de realizar la corrección, haré una copia de la variable original con el nombre de ⁠`pac_fue_hospital_orig`⁠.
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |> 
+  mutate(pac_fue_hospital_orig= pac_fue_hospital)
+```
+
+El código de abajo muestra la corrección y el cambio de las categorías (estandarizando variantes de tipeo). La función `⁠mutate()`⁠ reemplaza la variable y `⁠case_when()⁠` evalúa las condiciones. La instrucción `⁠TRUE ~ pac_fue_hospital_orig`⁠ al final permite conservar todas las demás observaciones tal como se encuentran:
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(
+    pac_fue_hospital = case_when(
+      pac_fue_hospital_orig %in% c("si", "SI", "S") ~ "Sí",
+      pac_fue_hospital_orig %in% c("no", "NO", "N") ~ "No",
+      TRUE ~ pac_fue_hospital_orig
+    )
+  )
+```
+
+Ahora, comparemos los resultados. Aquí usamos la función ⁠table()⁠ para evaluar la frecuencia de los niveles de la variable original con los errores (⁠pac_fue_hospital_orig⁠) y la variable corregida (⁠pac_fue_hospital⁠):
+
+```{r}
+table(data_covid_19_diabetes.cvs$pac_fue_hospital_orig, useNA = "ifany")
+```
+
+```{r}
+table(data_covid_19_diabetes.cvs$pac_fue_hospital, useNA = "ifany")
+```
+
+## 5.5 Transformando una variable a `factor`
+
+Al importar un dataset a R, típicamente los tipos de vectores dentro de un dataset serán de tipo numérico o carácter para las variables categóricas. Para muchos propósitos, es conveniente que las variables de tipo carácter sean convertidas a ⁠factor⁠. Al crear un factor, el argumento ⁠levels⁠ permite ingresar todos los niveles posibles para la variable categórica y el argumento ⁠labels⁠ permite ingresar las etiquetas de los niveles. Aquí un ejemplo con la variable ⁠pac_fue_hospital⁠:
+
+```{r}
+table(data_covid_19_diabetes.cvs$pac_fue_hospital)
+```
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(pac_fue_hospital = factor(pac_fue_hospital,
+                                   levels = c("No", "Sí"),
+                                   labels = c("No", "Sí")))
+```
+
+```{r}
+class(data_covid_19_diabetes.cvs$pac_fue_hospital)
+```
+
+```{r}
+levels(data_covid_19_diabetes.cvs$pac_fue_hospital)
+```
+
+## 5.6 Colapsando una variable categórica en menos niveles
+
+Es común que durante el proceso de análisis se propongan formas alternas de categorizar una variable categórica, por ejemplo, reducir 4 niveles a 2. La variable ⁠edad⁠ de nuestro dataset incluye varios niveles de rangos etarios.
+
+```{r}
+data_covid_19_diabetes.cvs |> count(edad)
+```
+
+En R podemos nuevamente usar la función ⁠mutate()⁠ y ⁠case_when()⁠ en combinación para colapsar la variable a solo dos niveles. Aquí se muestra también el uso del operador ⁠%in%⁠, que puede interpretarse como "incluido". Esto significa que si dentro de la variable ⁠edad⁠ están incluidos los niveles de mayor rango, entonces los transforme al nuevo nivel resumido.
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(
+    grupo_edad_simplificado = case_when(
+      edad == "0-60" ~ "Hasta 60 años",
+      edad %in% c(">60", ">70", ">80") ~ "Mayor de 60 años",
+      TRUE ~ edad
+    )
+  )
+```
+
+Ahora, en nuestro dataset existe una nueva variable categórica simplificada:
+
+```{r}
+data_covid_19_diabetes.cvs |> count(grupo_edad_simplificado)
+```
+
+## 5.7 Transformando valores a valores perdidos usando la función `na_if()` o `case_when()`
+
+Es posible que también existan errores en el ingreso de valores numéricos para una variable. Para datasets grandes podemos usar resúmenes estadísticos para inspeccionar si hay valores atípicos. En este ejemplo usaremos la variable ⁠duraci_hospita_diaz⁠ (duración de la hospitalización en días). La función ⁠summary()⁠ proporciona medidas estadísticas de resumen:
+
+```{r}
+summary(data_covid_19_diabetes.cvs$duraci_hospita_diaz)
+```
+
+```{r}
+table(data_covid_19_diabetes.cvs$duraci_hospita_diaz)
+```
+
+A partir de usar ambas funciones podemos identificar si hay algún valor inválido o código de error (por ejemplo, el valor ⁠999⁠). En R podemos transformar este valor inválido a valor perdido usando en combinación la función ⁠mutate()⁠ y ⁠na_if()⁠. La función ⁠na_if()⁠ es una función condicional que transforma valores a ⁠NA⁠ (perdidos) si estos cumplen una condición.
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(duraci_hospita_diaz = na_if(duraci_hospita_diaz, 999))
+```
+
+```{r}
+summary(data_covid_19_diabetes.cvs$duraci_hospita_diaz)
+```
+
+Alternativamente, podemos transformar valores inválidos a `NA` usando la función `case_when()`, la cual también es una función condicional. La variable edad_a, medida en años, tiene valores inválidos, como se muestra a continuación:
+
+```{r}
+summary(data_covid_19_diabetes.cvs$edad_a)
+```
+
+El dataset contiene información solo de personas adultas y el ser humano no llega a vivir 999 años. Por lo tanto, el valor 3 y 999 son valores inválidos. El código abajo muestra como tranformarlos a valores perdidos usando `case_when()`.
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(edad_puntuacion = case_when(puntuacion_edad %in% c(999) ~ NA_real_,
+                                     TRUE ~ as.numeric(puntuacion_edad)))
+```
+
+```{r}
+summary(data_covid_19_diabetes.cvs$edad_a)
+```
+
+Ahora el resumen de datos esta acorde a lo que uno podría esperar de un estudio en pacientes
+
+## 5.8 Transformando una variable numérica
+
+En el proceso de análisis estadístico puede surgir la necesidad de transformar variables a, por ejemplo, una escala distinta. El objetivo de esto es tener una variable numérica apropiada para modelos estadísticos. Por ejemplo, muchos modelos estadísticos requieren que la variable numérica sea continua o que tenga cierta distribución, como la distribución normal. Veamos un ejemplo usando la variable ⁠glucosa⁠, la cual es una variable numérica y cuya distribución puede estar sesgada hacia la izquierda o derecha.
+
+```{r}
+summary(data_covid_19_diabetes.cvs$glucosa)
+```
+
+```{r}
+hist(data_covid_19_diabetes.cvs$glucosa)
+```
+
+En R, podemos usar la función ⁠mutate()⁠ y ⁠log()⁠ para transformar la variable numérica de enteros a una continua. La función ⁠log()⁠ usa por defecto la base natural (neperiana). Puedes cambiarlo si lo requieres, pero el logaritmo natural es el estándar para estabilizar la varianza
+
+```{r}
+data_covid_19_diabetes.cvs <- data_covid_19_diabetes.cvs |>
+  mutate(log_glucosa = (log(glucosa)))
+```
+
+Nota que, ahora, los valores numéricos son continuos y la distribución se aproxima mejor a una distribución normal para los análisis posteriores:
+
+```{r}
+head(data_covid_19_diabetes.cvs$log_glucosa, 15)
+```
+
+```{r}
+data_covid_19_diabetes.cvs |>
+  ggplot(aes(x = log_glucosa)) +
+  geom_histogram(bins = 10, fill = "steelblue", color = "white") +
+  labs(y = "Frecuencia", x = "log(Glucosa)")
+```
+
+# 5.9 Transformando una variable numérica a binario
+
+Como en casos anteriores, para propósitos de análisis, es común desear convertir una variable numérica a categórica binaria. En R, usamos la combinación de la función ⁠mutate()⁠ (para crear la nueva variable) y ⁠case_when()⁠ para generar los niveles de la nueva variable binaria. Nota que aquí las condiciones son dadas a partir de usar operadores lógicos de comparación: menor que (⁠\<⁠), mayor o igual que (⁠\>=⁠).
+
+```{r}
+data_covid_19_diabetes.cvs = data_covid_19_diabetes.cvs |>
+  mutate(
+    estancia_prolongada = case_when(
+      duraci_hospita_diaz <  7 ~ "< 7 días",
+      duraci_hospita_diaz >= 7 ~ ">= 7 días",
+      TRUE ~ as.character(duraci_hospita_diaz)
+    )
+  )
+```
+
+```{r}
+table(data_covid_19_diabetes.cvs$estancia_prolongada)
+```
+
+# 6. CONCLUSIONES
+
+El proceso sistemático de inspección, limpieza y transformación aplicado sobre el dataset de COVID-19 y diabetes permitió identificar y corregir anomalías, estandarizar los nombres de las variables mediante el ecosistema tidyverse y asegurar la integridad de los datos. La conversión a objetos tibble, el tratamiento adecuado de valores perdidos (⁠NA⁠) y la correcta manipulación de variables categóricas y numéricas (a través de factores, colapsamiento de categorías y transformaciones logarítmicas) garantizan que el conjunto de datos se encuentre óptimamente preparado, estructurado y confiable para las siguientes fases de análisis estadístico y modelado.
