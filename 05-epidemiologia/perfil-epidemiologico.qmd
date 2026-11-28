@@ -12,6 +12,8 @@ Describir la edad y la frecuencia de diabetes mellitus complicada en los registr
 Se utiliza el archivo `covid_19_diabetes.csv`, ubicado en la carpeta `data` del repositorio.
 
 ```{r}
+print(getwd())
+print(list.files("../data"))
 datos <- read.csv("../data/covid_19_diabetes.csv")
 ```
 
