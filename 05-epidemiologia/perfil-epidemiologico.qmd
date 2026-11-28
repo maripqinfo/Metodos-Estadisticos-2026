@@ -1,0 +1,57 @@
+---
+title: "Perfil epidemiológico de los registros de COVID-19"
+format: html
+---
+
+## Objetivo
+
+Describir la edad y la frecuencia de diabetes mellitus complicada en los registros de COVID-19 del conjunto de datos asignado al grupo.
+
+## Fuente de datos
+
+Se utiliza el archivo `covid_19_diabetes.csv`, ubicado en la carpeta `data` del repositorio.
+
+```{r}
+datos <- read.csv("../data/covid_19_diabetes.csv")
+```
+
+El conjunto de datos contiene **`r nrow(datos)` registros**.
+
+## Distribución de la edad
+
+Se presenta un resumen de la edad en años y se indica cuántos registros tienen ese dato faltante.
+
+```{r}
+summary(datos$Edad)
+sum(is.na(datos$Edad))
+```
+
+## Diabetes mellitus complicada
+
+La tabla muestra cuántos registros hay en cada categoría y qué porcentaje representan del total. Si hay datos faltantes, se incluyen en el recuento.
+
+```{r}
+frecuencias <- table(datos$diabetes_mell_complicada, useNA = "ifany")
+
+tabla_diabetes <- data.frame(
+  categoria = names(frecuencias),
+  registros = as.integer(frecuencias),
+  porcentaje = round(100 * as.numeric(prop.table(frecuencias)), 1)
+)
+
+tabla_diabetes
+```
+
+```{r}
+barplot(
+  frecuencias,
+  main = "Diabetes mellitus complicada",
+  xlab = "Categoría registrada",
+  ylab = "Número de registros",
+  col = "steelblue"
+)
+```
+
+## Alcance
+
+Los porcentajes describen los registros de la base del curso. La variable analizada corresponde específicamente a diabetes mellitus complicada.
