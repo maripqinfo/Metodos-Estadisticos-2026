@@ -203,7 +203,7 @@ Un **package**, paquete, en R es una colección de funciones (y, en ocasiones, t
 Para instalar paquetes en R, usa la función `install.packages()`. El nombre del paquete debe especificarse entre comillas. Por ejemplo, el código abajo instalará el paquete `survival` .
 
 ```{r}
-install.packages("survival")
+#install.packages("survival")
 ```
 
 Después de ejecutar esta línea de código, la consola (inferior izquierda de tu pantalla) mostrará actividad. Una vez que reaparezca el símbolo `>`, la instalación habrá finalizado.
