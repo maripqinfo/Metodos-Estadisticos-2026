@@ -18,7 +18,7 @@ Este paquete es una colección de paquetes que permiten, entre otras cosas, el m
 Al igual que en la sesión anterior, usaremos la función `install.packages()` para instalar el paquete `tidyverse` y la función library para cargar los paquetes `tidyverse`, `rio` y `here`.
 
 ```{r}
-install.packages("tidyverse")
+#install.packages("tidyverse")
 install.packages("janitor")
 ```
 
