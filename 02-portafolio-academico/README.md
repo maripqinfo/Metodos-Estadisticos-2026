@@ -1,3 +1,3 @@
 # Portafolio académico
 
-Esta sección servirá como índice de las 15 semanas del curso. Aquí iremos agregando los temas de cada semana y los enlaces a las prácticas de clase y a los trabajos grupales.
+Esta sección reúne las prácticas que desarrollé con el docente durante el curso de Métodos Estadísticos. Cada práctica está documentada en Quarto y, cuando corresponde, utiliza el conjunto de datos de ejemplo trabajado en clase.
