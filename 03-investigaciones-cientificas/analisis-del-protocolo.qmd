@@ -1,0 +1,76 @@
+---
+title: "Duración de la hospitalización por COVID-19"
+format: html
+params:
+  archivo_csv: "../data/covid_19_diabetes.csv"
+  columna_grupo: "diabetes_mell_complicada"
+  columna_resultado: "duraci_hospita_diaz"
+---
+
+## Finalidad
+
+Aplicar el plan de análisis del protocolo del Grupo 08 y documentar cómo se obtienen los resultados a partir de la base del curso.
+
+## Pregunta de investigación
+
+En los registros de hospitalización por COVID-19 de la base del curso, ¿cómo se distribuyen los días de hospitalización según si se registró diabetes mellitus complicada?
+
+## Metodología
+
+Se compararán los grupos definidos por la variable `diabetes_mell_complicada`. Para cada grupo se calculará el número de registros, la mediana de días de hospitalización y los percentiles 25 y 75. Se excluirán del resumen los registros sin grupo o sin un valor válido de estancia y se informará cuántos se excluyeron.
+
+## Resultados
+
+```{r}
+datos <- read.csv(params$archivo_csv, check.names = FALSE)
+
+columnas <- c(params$columna_grupo, params$columna_resultado)
+if (!all(columnas %in% names(datos))) {
+  stop("Revisa los nombres de las columnas en el encabezado del .qmd.")
+}
+
+grupo <- trimws(as.character(datos[[params$columna_grupo]]))
+estancia <- datos[[params$columna_resultado]]
+
+if (!is.numeric(estancia)) {
+  stop("La columna de días de hospitalización debe ser numérica.")
+}
+
+validos <- !is.na(grupo) & grupo != "" & is.finite(estancia)
+if (!any(validos)) {
+  stop("No hay registros válidos para el análisis.")
+}
+
+grupos <- split(estancia[validos], grupo[validos])
+
+tabla <- data.frame(
+  Grupo = names(grupos),
+  Registros = as.integer(lengths(grupos)),
+  Mediana = vapply(grupos, median, numeric(1)),
+  P25 = vapply(grupos, function(x) quantile(x, 0.25), numeric(1)),
+  P75 = vapply(grupos, function(x) quantile(x, 0.75), numeric(1)),
+  row.names = NULL
+)
+
+knitr::kable(tabla, digits = 1)
+```
+
+Se analizaron **`r sum(validos)`** de **`r nrow(datos)`** registros.
+Se excluyeron **`r sum(!validos)`** por falta de grupo o de un valor válido de estancia.
+
+```{r}
+boxplot(
+  grupos,
+  xlab = "Diabetes mellitus complicada registrada",
+  ylab = "Días de hospitalización",
+  col = "lightblue"
+)
+```
+
+## Interpretación
+
+La tabla y el gráfico permiten comparar la estancia hospitalaria entre los grupos de la base del curso. La comparación es descriptiva. La categoría «No» indica que no se registró diabetes mellitus complicada y puede incluir a personas con diabetes sin complicaciones.
+
+## Cómo adaptarlo a otro tema
+
+Cambia la pregunta, la descripción de las variables y las etiquetas del gráfico. En `params`, indica la ubicación de tu CSV, la columna que define los grupos y la columna numérica que quieres comparar.
