@@ -1,0 +1,64 @@
+---
+title: "Lectura crítica y comparación descriptiva"
+format: html
+params:
+  usar_ejemplo: true
+  archivo_csv: "mi_base.csv"
+  columna_grupo: "grupo"
+  columna_resultado: "dias"
+---
+
+## Lectura crítica del artículo
+
+- **Referencia y DOI:** Escribe aquí los datos del artículo.
+- **Pregunta:** ¿Qué quiso investigar?
+- **Diseño y población:** ¿Cómo se hizo el estudio y a quiénes incluyó?
+- **Hallazgo principal:** ¿Qué encontraron los autores?
+- **Limitación:** ¿Qué debemos tener en cuenta al interpretar el resultado?
+
+## Aplicación con datos
+
+El siguiente ejemplo muestra cómo resumir una variable numérica por grupo. Con `usar_ejemplo: true` se usan datos ficticios. Para analizar tu propio CSV, colócalo junto a este `.qmd`, cambia `usar_ejemplo` a `false` y escribe el nombre del archivo y de tus columnas en el encabezado.
+
+```{r}
+if (params$usar_ejemplo) {
+  datos <- data.frame(
+    grupo = rep(c("A", "B"), each = 4),
+    dias = c(2, 4, 5, 7, 6, 8, 9, 11)
+  )
+  columna_grupo <- "grupo"
+  columna_resultado <- "dias"
+} else {
+  datos <- read.csv(params$archivo_csv, check.names = FALSE)
+  columna_grupo <- params$columna_grupo
+  columna_resultado <- params$columna_resultado
+}
+
+if (!all(c(columna_grupo, columna_resultado) %in% names(datos))) {
+  stop("Revisa los nombres de las columnas en el encabezado del .qmd.")
+}
+
+grupo <- datos[[columna_grupo]]
+resultado <- datos[[columna_resultado]]
+
+if (!is.numeric(resultado)) {
+  stop("La columna de resultado debe ser numérica.")
+}
+
+validos <- !is.na(grupo) & is.finite(resultado)
+grupos <- split(resultado[validos], grupo[validos], drop = TRUE)
+
+data.frame(
+  Grupo = names(grupos),
+  Registros = lengths(grupos),
+  Mediana = vapply(grupos, median, numeric(1)),
+  Rango_intercuartilico = vapply(grupos, IQR, numeric(1)),
+  row.names = NULL
+)
+```
+
+Se excluyeron **`r sum(!validos)` registros** por tener un grupo faltante o un resultado faltante o no finito.
+
+## Comparación con el artículo
+
+Describe qué observaste en tu análisis. Antes de compararlo con el artículo, revisa si la población, los grupos y la forma de medir el resultado son comparables. Una diferencia descriptiva entre grupos puede servir para formular preguntas y requiere más evidencia para atribuirla a una causa.
