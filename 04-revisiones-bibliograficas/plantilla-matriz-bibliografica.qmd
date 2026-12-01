@@ -1,0 +1,70 @@
+---
+title: "Matriz bibliográfica sobre COVID-19 y diabetes"
+format: html
+params:
+  archivo_csv: ""
+---
+
+## Finalidad
+
+Organizar los estudios consultados y explicar cómo contribuye cada uno a la pregunta de investigación. En el ejemplo del Grupo 08, la matriz reúne estudios sobre COVID-19 y diabetes, con énfasis en la duración de la hospitalización.
+
+## Matriz bibliográfica
+
+```{r}
+#| echo: false
+
+if (params$archivo_csv == "") {
+  referencias <- data.frame(
+    referencia = c(
+      "Barron et al. (2020). The Lancet Diabetes & Endocrinology.",
+      "Cheung et al. (2023). Internal Medicine Journal.",
+      "Wargny et al. (2021). Diabetologia.",
+      "Katipoglu et al. (2022). Journal of Diabetes & Metabolic Disorders."
+    ),
+    doi = c(
+      "10.1016/S2213-8587(20)30272-2",
+      "10.1111/imj.15975",
+      "10.1007/s00125-020-05351-w",
+      "10.1007/s40200-022-01078-0"
+    ),
+    hallazgo = c(
+      "La diabetes tipo 1 y tipo 2 se asociaron con mayores probabilidades de muerte hospitalaria relacionada con COVID-19.",
+      "La mediana de estancia fue de 6,6 días en pacientes con diabetes y de 2,9 días en pacientes sin diabetes.",
+      "Entre quienes recibieron el alta en los primeros 28 días, la mediana de estancia fue de 9 días y el rango intercuartílico fue de 5 a 14 días.",
+      "Un recuento bajo de linfocitos al ingreso se asoció con una estancia prolongada en adultos mayores con diabetes tipo 2."
+    ),
+    relacion = c(
+      "Aporta contexto sobre la diabetes y los desenlaces hospitalarios.",
+      "Compara directamente la estancia hospitalaria entre pacientes con y sin diabetes.",
+      "Sirve de ejemplo para resumir la estancia con la mediana y el rango intercuartílico.",
+      "Muestra que otras características clínicas también pueden relacionarse con la estancia."
+    )
+  )
+} else {
+  referencias <- read.csv(
+    params$archivo_csv,
+    colClasses = "character",
+    check.names = FALSE
+  )
+}
+
+columnas <- c("referencia", "doi", "hallazgo", "relacion")
+faltantes <- setdiff(columnas, names(referencias))
+
+if (length(faltantes) > 0) {
+  stop("Faltan estas columnas en el CSV: ", paste(faltantes, collapse = ", "))
+}
+
+knitr::kable(
+  referencias[columnas],
+  col.names = c("Referencia", "DOI", "Hallazgo principal", "Relación con el proyecto")
+)
+```
+
+## Cómo adaptar la matriz a otro tema
+
+1. Cambia el título y ajusta el párrafo de finalidad a tu pregunta de investigación.
+2. Crea un CSV con una fila por artículo y estas columnas: `referencia`, `doi`, `hallazgo`, `relacion`.
+3. Guarda el CSV junto a este `.qmd`. En el encabezado, cambia `archivo_csv: ""` por `archivo_csv: "mis-referencias.csv"`, usando el nombre real de tu archivo.
+4. Abre el `.qmd` en RStudio y pulsa **Render** para generar la tabla con tus referencias.
