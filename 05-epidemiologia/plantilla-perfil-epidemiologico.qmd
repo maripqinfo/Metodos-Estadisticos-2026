@@ -1,0 +1,112 @@
+---
+title: "Perfil epidemiológico descriptivo"
+format: html
+params:
+  archivo_csv: "ejemplo-perfil-epidemiologico.csv"
+  poblacion: "Personas de una base ficticia de ejemplo"
+  columna_edad: "edad"
+  columna_caracteristica: "asma"
+  etiqueta_caracteristica: "Asma"
+  separador: ","
+  decimal: "."
+---
+
+## Finalidad
+
+Describir la edad y la frecuencia de una característica de salud en los registros analizados.
+
+## Cómo usar la plantilla con tu tema
+
+1. Para probar el ejemplo, guarda este `.qmd` y `ejemplo-perfil-epidemiologico.csv` en la misma carpeta, abre el `.qmd` en RStudio y pulsa **Render**.
+2. Para usar tu tema, coloca tu propio CSV junto al `.qmd`. En el encabezado, cambia `title`, `archivo_csv` y `poblacion`.
+3. En `columna_edad` y `columna_caracteristica`, escribe los nombres exactos de las columnas de tu CSV. En `etiqueta_caracteristica`, escribe el nombre que quieres mostrar en el informe.
+4. Si tu CSV usa punto y coma entre columnas y coma decimal, cambia `separador` a `";"` y `decimal` a `","`. Pulsa **Render**.
+
+Por ejemplo, en un estudio de hipertensión podrías usar `columna_edad: "Edad"`, `columna_caracteristica: "diagnostico_hta"` y `etiqueta_caracteristica: "Hipertensión arterial"`, si esos nombres coinciden con los de tu base.
+
+## Población y fuente de datos
+
+```{r}
+#| echo: false
+
+if (!file.exists(params$archivo_csv)) {
+  stop("Guarda el CSV junto al .qmd y revisa su nombre en archivo_csv.")
+}
+
+datos <- read.csv(
+  params$archivo_csv,
+  sep = params$separador,
+  dec = params$decimal,
+  na.strings = c("", "NA"),
+  check.names = FALSE,
+  fileEncoding = "UTF-8"
+)
+
+columnas <- c(params$columna_edad, params$columna_caracteristica)
+faltantes <- setdiff(columnas, names(datos))
+if (length(faltantes) > 0) {
+  stop("Faltan estas columnas en el CSV: ", paste(faltantes, collapse = ", "))
+}
+
+edad <- datos[[params$columna_edad]]
+if (!is.numeric(edad) && any(!is.na(edad))) {
+  stop("La edad debe estar registrada como un número de años.")
+}
+edad <- as.numeric(edad)
+
+caracteristica <- trimws(as.character(datos[[params$columna_caracteristica]]))
+caracteristica[!is.na(caracteristica) & caracteristica == ""] <- NA_character_
+frecuencias <- table(caracteristica)
+```
+
+**Población:** `r params$poblacion`  
+**Archivo:** `r params$archivo_csv`  
+**Total de registros:** `r nrow(datos)`
+
+## Distribución de la edad
+
+```{r}
+#| echo: false
+
+if (any(!is.na(edad))) {
+  summary(edad)
+} else {
+  cat("No hay edades registradas.")
+}
+```
+
+Registros sin edad: **`r sum(is.na(edad))`**.
+
+## Frecuencia de la característica de salud
+
+**Variable analizada:** `r params$etiqueta_caracteristica`
+
+```{r}
+#| echo: false
+
+if (length(frecuencias) > 0) {
+  tabla <- data.frame(
+    Categoria = names(frecuencias),
+    Registros = as.integer(frecuencias),
+    Porcentaje = round(100 * as.numeric(prop.table(frecuencias)), 1)
+  )
+  knitr::kable(tabla)
+} else {
+  cat("No hay registros con información sobre esta característica.")
+}
+```
+
+```{r}
+#| echo: false
+
+if (length(frecuencias) > 0) {
+  barplot(frecuencias, main = params$etiqueta_caracteristica,
+          ylab = "Número de registros", col = "steelblue")
+}
+```
+
+Los porcentajes usan los **`r sum(!is.na(caracteristica))` registros con información**. Hay **`r sum(is.na(caracteristica))` registros sin ese dato**.
+
+## Alcance
+
+Los resultados describen los registros analizados. Para aplicarlos a una población más amplia, hay que considerar cómo se seleccionó la muestra.
