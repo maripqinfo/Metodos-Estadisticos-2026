@@ -2,7 +2,7 @@
 title: "Matriz bibliográfica sobre COVID-19 y diabetes"
 format: html
 params:
-  archivo_csv: ""
+  archivo_csv: "mis-referencias.csv"
 ---
 
 ## Finalidad
