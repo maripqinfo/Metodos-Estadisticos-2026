@@ -1,0 +1,38 @@
+---
+title: "Bioética médica y privacidad de los datos"
+format: html
+---
+
+## Objetivo
+
+Demostrar cómo presentar resultados agrupados en un informe de salud sin mostrar la información de cada persona.
+
+## Ejemplo con datos simulados
+
+Los datos de este ejercicio son ficticios. Cada fila representa un registro simulado con un identificador, la presencia de diabetes y los días de hospitalización.
+
+```{r}
+registros <- data.frame(
+  id_simulado = paste0("E", 1:8),
+  diabetes = rep(c("Sí", "No"), each = 4),
+  dias_hospitalizacion = c(6, 8, 9, 11, 2, 4, 5, 7)
+)
+```
+
+## Resultados agrupados
+
+El informe muestra el número de registros y la mediana de días de hospitalización por grupo.
+
+```{r}
+grupos <- split(registros$dias_hospitalizacion, registros$diabetes)
+
+data.frame(
+  Diabetes = names(grupos),
+  Registros = lengths(grupos),
+  Mediana_dias = vapply(grupos, median, numeric(1))
+)
+```
+
+## Reflexión
+
+Compartir resultados agrupados permite comunicar el análisis sin mostrar identificadores ni estancias individuales. En un estudio real, también debemos revisar si los grupos muy pequeños podrían permitir identificar a alguna persona y verificar las condiciones de uso de la base.
